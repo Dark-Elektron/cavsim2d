@@ -17,7 +17,7 @@
         <link rel="next" href="07_wakefield.html">
       
       
-      <link rel="icon" href="">
+      <link rel="icon" href="../_static/cavsim2d_favicon.svg">
     
     
       
@@ -3505,11 +3505,14 @@ folder of that name, under <code class="docutils literal notranslate"><span clas
 <code class="docutils literal notranslate"><span class="pre">cav.eigenmode.run()</span></code> takes. Each cavity is still reachable on its own:
 <code class="docutils literal notranslate"><span class="pre">study['Ri_35']</span></code> is the second one.</p>
 <h2 id="compare-the-figures-of-merit">2. Compare the figures of merit<a class="headerlink" href="#compare-the-figures-of-merit" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">study.summary()</span></code> puts the figures of merit of every cavity’s accelerating mode in one
-table, and <code class="docutils literal notranslate"><span class="pre">study.eigenmode.plot_fm_scatter()</span></code> draws them side by side.</p>
+<p><code class="docutils literal notranslate"><span class="pre">study.summary()</span></code> puts every result of each cavity’s accelerating mode in one table,
+with the figures of merit first. Pass it the columns you want to see. A name can
+leave its unit out: <code class="docutils literal notranslate"><span class="pre">'R/Q'</span></code> is the column <code class="docutils literal notranslate"><span class="pre">'R/Q</span> <span class="pre">[Ohm]'</span></code>, and <code class="docutils literal notranslate"><span class="pre">'freq'</span></code> is
+<code class="docutils literal notranslate"><span class="pre">'freq</span> <span class="pre">[MHz]'</span></code>. <code class="docutils literal notranslate"><span class="pre">study.eigenmode.plot_fm_scatter()</span></code> draws the same figures side by
+side.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">study</span><span class="o">.</span><span class="n">summary</span><span class="p">()[[</span><span class="s1">'freq [MHz]'</span><span class="p">,</span> <span class="s1">'R/Q [Ohm]'</span><span class="p">,</span> <span class="s1">'G [Ohm]'</span><span class="p">,</span> <span class="s1">'Epk/Eacc []'</span><span class="p">,</span> <span class="s1">'Bpk/Eacc [mT/MV/m]'</span><span class="p">]]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">study</span><span class="o">.</span><span class="n">summary</span><span class="p">([</span><span class="s1">'freq'</span><span class="p">,</span> <span class="s1">'R/Q'</span><span class="p">,</span> <span class="s1">'G'</span><span class="p">,</span> <span class="s1">'Epk/Eacc'</span><span class="p">,</span> <span class="s1">'Bpk/Eacc'</span><span class="p">])</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
@@ -3570,8 +3573,7 @@ table, and <code class="docutils literal notranslate"><span class="pre">study.ei
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">study</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">plot_fm_scatter</span><span class="p">(</span><span class="n">qois</span><span class="o">=</span><span class="p">[</span><span class="s1">'freq [MHz]'</span><span class="p">,</span> <span class="s1">'R/Q [Ohm]'</span><span class="p">,</span> <span class="s1">'Epk/Eacc []'</span><span class="p">,</span>
-                                      <span class="s1">'Bpk/Eacc [mT/MV/m]'</span><span class="p">]);</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">study</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">plot_fm_scatter</span><span class="p">(</span><span class="n">qois</span><span class="o">=</span><span class="p">[</span><span class="s1">'freq'</span><span class="p">,</span> <span class="s1">'R/Q'</span><span class="p">,</span> <span class="s1">'Epk/Eacc'</span><span class="p">,</span> <span class="s1">'Bpk/Eacc'</span><span class="p">]);</span>
 </code></pre></div>
 </div>
 </div>
@@ -3603,10 +3605,11 @@ folder inside the project.</p>
 </div>
 </div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">sweep.results()</span></code> joins the swept values with the figures of merit, one row per cell:</p>
+<p><code class="docutils literal notranslate"><span class="pre">sweep.results()</span></code> is the same table with the swept values in front, one row per
+cell, and it takes the same column names:</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">sweep</span><span class="o">.</span><span class="n">results</span><span class="p">()[[</span><span class="s1">'Req'</span><span class="p">,</span> <span class="s1">'Ri'</span><span class="p">,</span> <span class="s1">'freq [MHz]'</span><span class="p">,</span> <span class="s1">'R/Q [Ohm]'</span><span class="p">,</span> <span class="s1">'Epk/Eacc []'</span><span class="p">]]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">sweep</span><span class="o">.</span><span class="n">results</span><span class="p">([</span><span class="s1">'Req'</span><span class="p">,</span> <span class="s1">'Ri'</span><span class="p">,</span> <span class="s1">'freq'</span><span class="p">,</span> <span class="s1">'R/Q'</span><span class="p">,</span> <span class="s1">'Epk/Eacc'</span><span class="p">])</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
@@ -3721,7 +3724,7 @@ fields as well.</p>
 line for each value of the other.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">sweep</span><span class="o">.</span><span class="n">plot_sweep</span><span class="p">(</span><span class="s1">'Req'</span><span class="p">,</span> <span class="p">[</span><span class="s1">'freq [MHz]'</span><span class="p">,</span> <span class="s1">'R/Q [Ohm]'</span><span class="p">,</span> <span class="s1">'Epk/Eacc []'</span><span class="p">]);</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">sweep</span><span class="o">.</span><span class="n">plot_sweep</span><span class="p">(</span><span class="s1">'Req'</span><span class="p">,</span> <span class="p">[</span><span class="s1">'freq'</span><span class="p">,</span> <span class="s1">'R/Q'</span><span class="p">,</span> <span class="s1">'Epk/Eacc'</span><span class="p">]);</span>
 </code></pre></div>
 </div>
 </div>
@@ -3739,7 +3742,7 @@ again. This is how you pick up a project in a later session.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">reopened</span> <span class="o">=</span> <span class="n">Study</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">sweep</span><span class="o">.</span><span class="n">projectDir</span><span class="p">)</span>
-<span class="n">reopened</span><span class="o">.</span><span class="n">summary</span><span class="p">()[[</span><span class="s1">'freq [MHz]'</span><span class="p">,</span> <span class="s1">'R/Q [Ohm]'</span><span class="p">]]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="n">reopened</span><span class="o">.</span><span class="n">summary</span><span class="p">([</span><span class="s1">'freq'</span><span class="p">,</span> <span class="s1">'R/Q'</span><span class="p">])</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
@@ -3822,6 +3825,7 @@ again. This is how you pick up a project in a later session.</p>
 <ul class="simple">
 <li><p>A <code class="docutils literal notranslate"><span class="pre">Study</span></code> keeps several cavities in one project folder; <code class="docutils literal notranslate"><span class="pre">add_cavity()</span></code> adds them under names you choose.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">study.run_eigenmode()</span></code> solves them all, and <code class="docutils literal notranslate"><span class="pre">study.summary()</span></code> and <code class="docutils literal notranslate"><span class="pre">study.eigenmode.plot_fm_scatter()</span></code> compare them.</p></li>
+<li><p>A result is named with or without its unit: <code class="docutils literal notranslate"><span class="pre">'R/Q'</span></code> or <code class="docutils literal notranslate"><span class="pre">'R/Q</span> <span class="pre">[Ohm]'</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">study.sweep()</span></code> builds a study over a grid of dimensions; <code class="docutils literal notranslate"><span class="pre">results()</span></code> and <code class="docutils literal notranslate"><span class="pre">plot_sweep()</span></code> read it.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">Study.load()</span></code> reopens a saved project without solving again.</p></li>
 </ul>

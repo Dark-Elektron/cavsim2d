@@ -17,7 +17,7 @@
         <link rel="next" href="examples/advanced/eigenmode_uq.html">
       
       
-      <link rel="icon" href="">
+      <link rel="icon" href="_static/cavsim2d_favicon.svg">
     
     
       
@@ -2355,6 +2355,16 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#reading-the-results" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="uq:reading the results (reference label)"><span>Reading the results</span></span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#settings" class="md-nav__link">
     
     <span class="md-ellipsis">
@@ -3544,6 +3554,16 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#reading-the-results" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="uq:reading the results (reference label)"><span>Reading the results</span></span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#settings" class="md-nav__link">
     
     <span class="md-ellipsis">
@@ -3688,7 +3708,7 @@ deviation for each figure of merit instead of a single value.</p>
 <span class="p">}</span>
 <span class="n">study</span><span class="o">.</span><span class="n">run_eigenmode</span><span class="p">({</span><span class="s1">'uq_config'</span><span class="p">:</span> <span class="n">uq_config</span><span class="p">})</span>
 
-<span class="n">study</span><span class="o">.</span><span class="n">uq_fm_results</span>                          <span class="c1"># mean ('expe') and spread ('stdDev')</span>
+<span class="n">study</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">uq_df</span>                        <span class="c1"># nominal, mean and spread, a table</span>
 <span class="n">study</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">plot_fm_scatter</span><span class="p">(</span><span class="n">uq</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>     <span class="c1"># mean and spread beside the nominal</span>
 </code></pre></div>
 </div>
@@ -3717,6 +3737,43 @@ standard deviation is <code class="docutils literal notranslate"><span class="pr
 <p><code class="docutils literal notranslate"><span class="pre">Stroud3</span></code> needs the fewest solves, twice the number of varied dimensions, and gives
 the mean and the standard deviation. <code class="docutils literal notranslate"><span class="pre">['normal',</span> <span class="pre">N]</span></code> costs <code class="docutils literal notranslate"><span class="pre">N</span></code> solves, but gives
 the whole distribution, which <code class="docutils literal notranslate"><span class="pre">cav.eigenmode.plot_fm_distribution()</span></code> draws.</p>
+<h2 id="reading-the-results">Reading the results<a class="headerlink" href="#reading-the-results" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">cav.eigenmode.uq_df</span></code> is a table of the run’s statistics, one row per objective:</p>
+<table class="docutils data align-default">
+<colgroup>
+<col style="width: 20.0%" />
+<col style="width: 80.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Column</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">nominal</span></code></p></td>
+<td><p>The value of the unperturbed cavity.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">mean</span></code></p></td>
+<td><p>The mean over the perturbed shapes.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">std</span></code></p></td>
+<td><p>Their standard deviation: the spread the tolerances cause.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">skew</span></code>, <code class="docutils literal notranslate"><span class="pre">kurtosis</span></code></p></td>
+<td><p>The shape of the distribution.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">se_mean</span></code>, <code class="docutils literal notranslate"><span class="pre">se_std</span></code></p></td>
+<td><p>With a sampling method (<code class="docutils literal notranslate"><span class="pre">['normal',</span> <span class="pre">N]</span></code>, <code class="docutils literal notranslate"><span class="pre">['lhs',</span> <span class="pre">N]</span></code>) only: how
+uncertain the mean and the standard deviation themselves are. Raise <code class="docutils literal notranslate"><span class="pre">N</span></code>
+until they are small enough.</p></td>
+</tr>
+</tbody>
+</table>
+<p><code class="docutils literal notranslate"><span class="pre">study.eigenmode.uq_df</span></code> puts every cavity’s table in one, indexed by cavity and
+objective, so <code class="docutils literal notranslate"><span class="pre">study.eigenmode.uq_df.loc['tesla']</span></code> is one cavity’s. A wakefield
+run’s statistics are in <code class="docutils literal notranslate"><span class="pre">cav.wakefield.uq_df</span></code> and <code class="docutils literal notranslate"><span class="pre">study.wakefield.uq_df</span></code>. Both
+read the saved results, so they also work on a project reopened with
+<code class="docutils literal notranslate"><span class="pre">Study.load()</span></code>.</p>
 <h2 id="settings">Settings<a class="headerlink" href="#settings" title="Link to this heading">¶</a></h2>
 <dl class="simple">
 <dt><code class="docutils literal notranslate"><span class="pre">variables</span></code></dt><dd><p><em>(list of str)</em> The dimensions that vary, by the names the cavity uses for them:

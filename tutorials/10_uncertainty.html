@@ -17,7 +17,7 @@
         <link rel="next" href="11_beam_lines.html">
       
       
-      <link rel="icon" href="">
+      <link rel="icon" href="../_static/cavsim2d_favicon.svg">
     
     
       
@@ -3475,9 +3475,7 @@ solves.</p></li>
 the cell gets its own tolerance, because in practice each half is formed separately.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-
-<span class="kn">from</span><span class="w"> </span><span class="nn">cavsim2d</span><span class="w"> </span><span class="kn">import</span> <span class="n">Study</span><span class="p">,</span> <span class="n">EllipticalCavity</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">cavsim2d</span><span class="w"> </span><span class="kn">import</span> <span class="n">Study</span><span class="p">,</span> <span class="n">EllipticalCavity</span>
 
 <span class="n">mid_cell</span> <span class="o">=</span> <span class="p">[</span><span class="mi">42</span><span class="p">,</span> <span class="mi">42</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">19</span><span class="p">,</span> <span class="mi">35</span><span class="p">,</span> <span class="mf">57.7</span><span class="p">,</span> <span class="mf">103.353</span><span class="p">]</span>      <span class="c1"># A, B, a, b, Ri, L, Req  [mm]</span>
 <span class="n">study</span> <span class="o">=</span> <span class="n">Study</span><span class="p">(</span><span class="s1">'cell_tolerances'</span><span class="p">)</span>
@@ -3506,19 +3504,12 @@ combines the results.</p>
 </div>
 </div>
 <h2 id="the-spread">3. The spread<a class="headerlink" href="#the-spread" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">study.uq_fm_results</span></code> holds, for each cavity, the statistics of every objective:
-<code class="docutils literal notranslate"><span class="pre">expe</span></code> is the mean, and <code class="docutils literal notranslate"><span class="pre">stdDev</span></code> the standard deviation.</p>
+<p><code class="docutils literal notranslate"><span class="pre">cav.eigenmode.uq_df</span></code> is a table of the statistics, one row per objective: the
+nominal cell’s value, the mean over the perturbed shapes, and their standard
+deviation, <code class="docutils literal notranslate"><span class="pre">std</span></code>. It also has the skew and the kurtosis of each distribution.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">nominal</span> <span class="o">=</span> <span class="n">study</span><span class="p">[</span><span class="s1">'tesla_cell'</span><span class="p">]</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">qois</span>
-<span class="n">statistics</span> <span class="o">=</span> <span class="n">study</span><span class="o">.</span><span class="n">uq_fm_results</span><span class="p">[</span><span class="s1">'tesla_cell'</span><span class="p">]</span>
-
-<span class="n">table</span> <span class="o">=</span> <span class="p">{}</span>
-<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">stats</span> <span class="ow">in</span> <span class="n">statistics</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-    <span class="n">qoi</span> <span class="o">=</span> <span class="n">name</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">':'</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>                       <span class="c1"># drop the 'monopole:' prefix</span>
-    <span class="n">table</span><span class="p">[</span><span class="n">qoi</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'nominal'</span><span class="p">:</span> <span class="n">nominal</span><span class="p">[</span><span class="n">qoi</span><span class="p">],</span> <span class="s1">'mean'</span><span class="p">:</span> <span class="n">stats</span><span class="p">[</span><span class="s1">'expe'</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span>
-                  <span class="s1">'std'</span><span class="p">:</span> <span class="n">stats</span><span class="p">[</span><span class="s1">'stdDev'</span><span class="p">][</span><span class="mi">0</span><span class="p">]}</span>
-<span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">table</span><span class="p">)</span><span class="o">.</span><span class="n">T</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">study</span><span class="p">[</span><span class="s1">'tesla_cell'</span><span class="p">]</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">uq_df</span><span class="p">[[</span><span class="s1">'nominal'</span><span class="p">,</span> <span class="s1">'mean'</span><span class="p">,</span> <span class="s1">'std'</span><span class="p">]]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
@@ -3545,28 +3536,34 @@ combines the results.</p>
       <th>mean</th>
       <th>std</th>
     </tr>
+    <tr>
+      <th>objective</th>
+      <th></th>
+      <th></th>
+      <th></th>
+    </tr>
   </thead>
   <tbody>
     <tr>
-      <th>freq [MHz]</th>
+      <th>monopole:freq [MHz]</th>
       <td>1300.2019</td>
       <td>1300.2005</td>
       <td>0.5513</td>
     </tr>
     <tr>
-      <th>R/Q [Ohm]</th>
+      <th>monopole:R/Q [Ohm]</th>
       <td>113.4697</td>
       <td>113.4701</td>
       <td>0.0628</td>
     </tr>
     <tr>
-      <th>Epk/Eacc []</th>
+      <th>monopole:Epk/Eacc []</th>
       <td>1.9925</td>
       <td>1.9930</td>
       <td>0.0061</td>
     </tr>
     <tr>
-      <th>Bpk/Eacc [mT/MV/m]</th>
+      <th>monopole:Bpk/Eacc [mT/MV/m]</th>
       <td>4.1711</td>
       <td>4.1707</td>
       <td>0.0042</td>
@@ -3584,8 +3581,7 @@ standard deviation of the nominal value.</p>
 standard deviation either side, beside the nominal design.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">study</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">plot_fm_scatter</span><span class="p">(</span><span class="n">uq</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">qois</span><span class="o">=</span><span class="p">[</span><span class="s1">'freq [MHz]'</span><span class="p">,</span> <span class="s1">'R/Q [Ohm]'</span><span class="p">,</span>
-                                               <span class="s1">'Epk/Eacc []'</span><span class="p">,</span> <span class="s1">'Bpk/Eacc [mT/MV/m]'</span><span class="p">]);</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">study</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">plot_fm_scatter</span><span class="p">(</span><span class="n">uq</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">qois</span><span class="o">=</span><span class="p">[</span><span class="s1">'freq'</span><span class="p">,</span> <span class="s1">'R/Q'</span><span class="p">,</span> <span class="s1">'Epk/Eacc'</span><span class="p">,</span> <span class="s1">'Bpk/Eacc'</span><span class="p">]);</span>
 </code></pre></div>
 </div>
 </div>
@@ -3599,7 +3595,7 @@ of the mean. The nominal design sits inside every bar.</p>
 <ul class="simple">
 <li><p>A <code class="docutils literal notranslate"><span class="pre">uq_config</span></code> added to a run turns each figure of merit into a mean and a standard deviation.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">delta</span></code> is added to each dimension, in millimetres; with a quadrature rule it is the half-width of a uniform spread, with <code class="docutils literal notranslate"><span class="pre">['normal',</span> <span class="pre">N]</span></code> the standard deviation.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">study.uq_fm_results</span></code> holds the statistics, and <code class="docutils literal notranslate"><span class="pre">plot_fm_scatter(uq=True)</span></code> plots them.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cav.eigenmode.uq_df</span></code> holds the statistics, <code class="docutils literal notranslate"><span class="pre">study.eigenmode.uq_df</span></code> those of every cavity in the study, and <code class="docutils literal notranslate"><span class="pre">plot_fm_scatter(uq=True)</span></code> plots them.</p></li>
 <li><p>The same <code class="docutils literal notranslate"><span class="pre">uq_config</span></code> works in a tune, a wakefield run and an optimisation: see the <a class="reference internal" href="../uq.html"><span class="doc std std-doc">UQ guide</span></a>.</p></li>
 </ul>
 <h2 id="next">Next<a class="headerlink" href="#next" title="Link to this heading">¶</a></h2>

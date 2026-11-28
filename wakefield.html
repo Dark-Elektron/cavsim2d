@@ -17,7 +17,7 @@
         <link rel="next" href="examples/wakefield/parameter_sweep.html">
       
       
-      <link rel="icon" href="">
+      <link rel="icon" href="_static/cavsim2d_favicon.svg">
     
     
       
@@ -3532,6 +3532,8 @@ at each end of the cavity, and adds one at an end that has none.</p>
 </tr>
 </tbody>
 </table>
+<p>As with the eigenmode results, a key can be read without its unit and bars:
+<code class="docutils literal notranslate"><span class="pre">cav.wakefield.qois['k_loss']</span></code> is <code class="docutils literal notranslate"><span class="pre">cav.wakefield.qois['|k_loss|</span> <span class="pre">[V/pC]']</span></code>.</p>
 <p>The plots:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span class="n">cav</span><span class="o">.</span><span class="n">wakefield</span><span class="o">.</span><span class="n">plot_impedance</span><span class="p">()</span>                  <span class="c1"># longitudinal |Z| against f, in kOhm</span>
 <span class="n">cav</span><span class="o">.</span><span class="n">wakefield</span><span class="o">.</span><span class="n">plot_impedance</span><span class="p">(</span><span class="s1">'transverse'</span><span class="p">)</span>      <span class="c1"># transverse, the dipole modes</span>

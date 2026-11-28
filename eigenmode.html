@@ -17,7 +17,7 @@
         <link rel="next" href="examples/convergence/convergence_qois.html">
       
       
-      <link rel="icon" href="">
+      <link rel="icon" href="_static/cavsim2d_favicon.svg">
     
     
       
@@ -3719,6 +3719,18 @@ beam (longitudinal for the monopole, transverse for higher orders).</p></td>
 <p>A multicell cavity also reports <code class="docutils literal notranslate"><span class="pre">kcc</span> <span class="pre">[%]</span></code>, the coupling between cells, and
 <code class="docutils literal notranslate"><span class="pre">ff</span> <span class="pre">[%]</span></code>, the field flatness: the lowest peak of the on-axis field in any cell over
 the highest. The <a class="reference internal" href="glossary.html"><span class="doc">Glossary</span></a> defines every term.</p>
+<p>Each key carries its unit, but you do not have to type it. The name without its unit
+is enough, in any letter case, so <code class="docutils literal notranslate"><span class="pre">q['R/Q']</span></code>, <code class="docutils literal notranslate"><span class="pre">q['freq']</span></code> and <code class="docutils literal notranslate"><span class="pre">q['ff']</span></code> read the
+same values as <code class="docutils literal notranslate"><span class="pre">q['R/Q</span> <span class="pre">[Ohm]']</span></code>, <code class="docutils literal notranslate"><span class="pre">q['freq</span> <span class="pre">[MHz]']</span></code> and <code class="docutils literal notranslate"><span class="pre">q['ff</span> <span class="pre">[%]']</span></code>. A few short
+forms work too:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">'f'</span></code> or <code class="docutils literal notranslate"><span class="pre">'frequency'</span></code> for the frequency;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">'epk'</span></code> and <code class="docutils literal notranslate"><span class="pre">'bpk'</span></code> for the peak fields over the gradient, <code class="docutils literal notranslate"><span class="pre">Epk/Eacc</span></code> and
+<code class="docutils literal notranslate"><span class="pre">Bpk/Eacc</span></code> (<code class="docutils literal notranslate"><span class="pre">'Epk'</span></code> on its own is the peak field itself, <code class="docutils literal notranslate"><span class="pre">Epk</span> <span class="pre">[MV/m]</span></code>).</p></li>
+</ul>
+<p>If you do give a unit, it must be the stored one: <code class="docutils literal notranslate"><span class="pre">q['freq</span> <span class="pre">[GHz]']</span></code> raises an error
+rather than returning the frequency in MHz. A name that matches nothing raises a
+<code class="docutils literal notranslate"><span class="pre">KeyError</span></code> that lists the closest names.</p>
 <p><code class="docutils literal notranslate"><span class="pre">cav.eigenmode.qois_df</span></code> holds every solved mode of every polarisation, one row per
 mode, as a <code class="xref py py-class docutils literal notranslate"><span class="pre">pandas.DataFrame</span></code>. Beside the figures of merit it has these columns:</p>
 <table class="docutils data align-default">
@@ -3757,8 +3769,21 @@ frequency</p></td>
 <span class="n">mono</span><span class="p">[</span><span class="n">mono</span><span class="p">[</span><span class="s1">'R/Q [Ohm]'</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">1e-6</span><span class="p">]</span>
 </code></pre></div>
 </div>
-<p>For a study, <code class="docutils literal notranslate"><span class="pre">study.summary()</span></code> returns one row per cavity with the figures of merit
-of its mode of interest.</p>
+<p><code class="docutils literal notranslate"><span class="pre">cav.eigenmode.qoi()</span></code> reads one value from any solved polarisation and mode. Name
+the polarisation, and the mode if you want one other than the mode of interest,
+counting from 1, the same way an objective names them (see <a class="reference internal" href="concepts.html#objective-names"><span class="std std-ref">Objective names</span></a>):</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span class="n">cav</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">qoi</span><span class="p">(</span><span class="s1">'R/Q'</span><span class="p">)</span>               <span class="c1"># the monopole mode of interest</span>
+<span class="n">cav</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">qoi</span><span class="p">(</span><span class="s1">'dipole:R/Q_t'</span><span class="p">)</span>      <span class="c1"># the dipole mode of interest</span>
+<span class="n">cav</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">qoi</span><span class="p">(</span><span class="s1">'dipole:2:freq'</span><span class="p">)</span>     <span class="c1"># the second dipole mode</span>
+</code></pre></div>
+</div>
+<p>For a study, <code class="docutils literal notranslate"><span class="pre">study.summary()</span></code> returns one row per cavity with every number of its
+mode of interest, the figures of merit first: frequency, R/Q, field flatness, G,
+G R/Q, the peak fields over the gradient, the cell coupling, Q and the shunt
+impedance. Pass the columns you want, by full or short name:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span class="n">study</span><span class="o">.</span><span class="n">summary</span><span class="p">([</span><span class="s1">'freq'</span><span class="p">,</span> <span class="s1">'R/Q'</span><span class="p">,</span> <span class="s1">'ff'</span><span class="p">,</span> <span class="s1">'Epk/Eacc'</span><span class="p">,</span> <span class="s1">'Bpk/Eacc'</span><span class="p">])</span>
+</code></pre></div>
+</div>
 <h2 id="looking-at-the-modes">Looking at the modes<a class="headerlink" href="#looking-at-the-modes" title="Link to this heading">¶</a></h2>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span class="n">cav</span><span class="o">.</span><span class="n">show_mesh</span><span class="p">()</span>                 <span class="c1"># the mesh, in an interactive view</span>
 <span class="n">cav</span><span class="o">.</span><span class="n">show_fields</span><span class="p">()</span>               <span class="c1"># the electric field of the mode of interest</span>

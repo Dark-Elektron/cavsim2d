@@ -17,7 +17,7 @@
         <link rel="next" href="../eigenmode/multicell_uq_sa.html">
       
       
-      <link rel="icon" href="">
+      <link rel="icon" href="../../_static/cavsim2d_favicon.svg">
     
     
       
@@ -3401,7 +3401,6 @@ of an RF gun, and reads the spread of the frequency and R/Q that follows. The
 <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">cavsim2d</span><span class="w"> </span><span class="kn">import</span> <span class="n">Study</span><span class="p">,</span> <span class="n">SplineCavity</span><span class="p">,</span> <span class="n">RFGun</span>
@@ -3433,9 +3432,7 @@ own unit, millimetres for a spline.</p>
         <span class="s1">'objectives'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'monopole:freq [MHz]'</span><span class="p">,</span> <span class="s1">'monopole:R/Q [Ohm]'</span><span class="p">],</span>
     <span class="p">},</span>
 <span class="p">})</span>
-<span class="n">res</span> <span class="o">=</span> <span class="n">cavs</span><span class="o">.</span><span class="n">uq_fm_results</span><span class="p">[</span><span class="s1">'SPLINE'</span><span class="p">]</span>
-<span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="n">q</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">':'</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span> <span class="p">{</span><span class="s1">'mean'</span><span class="p">:</span> <span class="n">v</span><span class="p">[</span><span class="s1">'expe'</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="s1">'std'</span><span class="p">:</span> <span class="n">v</span><span class="p">[</span><span class="s1">'stdDev'</span><span class="p">][</span><span class="mi">0</span><span class="p">]}</span>
-             <span class="k">for</span> <span class="n">q</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">res</span><span class="o">.</span><span class="n">items</span><span class="p">()})</span><span class="o">.</span><span class="n">T</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+<span class="n">cavs</span><span class="p">[</span><span class="s1">'SPLINE'</span><span class="p">]</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">uq_df</span><span class="p">[[</span><span class="s1">'nominal'</span><span class="p">,</span> <span class="s1">'mean'</span><span class="p">,</span> <span class="s1">'std'</span><span class="p">]]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
@@ -3458,18 +3455,27 @@ own unit, millimetres for a spline.</p>
   <thead>
     <tr style="text-align: right;">
       <th></th>
+      <th>nominal</th>
       <th>mean</th>
       <th>std</th>
+    </tr>
+    <tr>
+      <th>objective</th>
+      <th></th>
+      <th></th>
+      <th></th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <th>freq [MHz]</th>
+      <th>monopole:freq [MHz]</th>
+      <td>1534.0576</td>
       <td>1534.0586</td>
       <td>1.4452</td>
     </tr>
     <tr>
-      <th>R/Q [Ohm]</th>
+      <th>monopole:R/Q [Ohm]</th>
+      <td>103.4250</td>
       <td>103.4248</td>
       <td>0.0146</td>
     </tr>
@@ -3499,9 +3505,7 @@ dimension. A gun’s dimensions are in metres, so the tolerance is written <code
         <span class="s1">'objectives'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'monopole:freq [MHz]'</span><span class="p">,</span> <span class="s1">'monopole:R/Q [Ohm]'</span><span class="p">],</span>
     <span class="p">},</span>
 <span class="p">})</span>
-<span class="n">res_g</span> <span class="o">=</span> <span class="n">cavs_g</span><span class="o">.</span><span class="n">uq_fm_results</span><span class="p">[</span><span class="s1">'GUN'</span><span class="p">]</span>
-<span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="n">q</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s1">':'</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span> <span class="p">{</span><span class="s1">'mean'</span><span class="p">:</span> <span class="n">v</span><span class="p">[</span><span class="s1">'expe'</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="s1">'std'</span><span class="p">:</span> <span class="n">v</span><span class="p">[</span><span class="s1">'stdDev'</span><span class="p">][</span><span class="mi">0</span><span class="p">]}</span>
-             <span class="k">for</span> <span class="n">q</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">res_g</span><span class="o">.</span><span class="n">items</span><span class="p">()})</span><span class="o">.</span><span class="n">T</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+<span class="n">cavs_g</span><span class="p">[</span><span class="s1">'GUN'</span><span class="p">]</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">uq_df</span><span class="p">[[</span><span class="s1">'nominal'</span><span class="p">,</span> <span class="s1">'mean'</span><span class="p">,</span> <span class="s1">'std'</span><span class="p">]]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
@@ -3524,18 +3528,27 @@ dimension. A gun’s dimensions are in metres, so the tolerance is written <code
   <thead>
     <tr style="text-align: right;">
       <th></th>
+      <th>nominal</th>
       <th>mean</th>
       <th>std</th>
+    </tr>
+    <tr>
+      <th>objective</th>
+      <th></th>
+      <th></th>
+      <th></th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <th>freq [MHz]</th>
+      <th>monopole:freq [MHz]</th>
+      <td>213.0660</td>
       <td>213.0650</td>
       <td>0.1966</td>
     </tr>
     <tr>
-      <th>R/Q [Ohm]</th>
+      <th>monopole:R/Q [Ohm]</th>
+      <td>133.5339</td>
       <td>133.6572</td>
       <td>0.3359</td>
     </tr>
@@ -3553,7 +3566,7 @@ the two spreads are about the same, 0.09 % in both.</p>
 deviation either side, beside the nominal design.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">cavs</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">plot_fm_scatter</span><span class="p">(</span><span class="n">uq</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">qois</span><span class="o">=</span><span class="p">[</span><span class="s1">'freq [MHz]'</span><span class="p">,</span> <span class="s1">'R/Q [Ohm]'</span><span class="p">]);</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">cavs</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">plot_fm_scatter</span><span class="p">(</span><span class="n">uq</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">qois</span><span class="o">=</span><span class="p">[</span><span class="s1">'freq'</span><span class="p">,</span> <span class="s1">'R/Q'</span><span class="p">]);</span>
 </code></pre></div>
 </div>
 </div>

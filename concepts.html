@@ -17,7 +17,7 @@
         <link rel="next" href="geometry.html">
       
       
-      <link rel="icon" href="">
+      <link rel="icon" href="_static/cavsim2d_favicon.svg">
     
     
       
@@ -3710,6 +3710,11 @@ passband.</p></li>
 </ul>
 <p>So the accelerating pi-mode of a 9-cell cavity is <code class="docutils literal notranslate"><span class="pre">mode_of_interest=9</span></code>, the
 objective <code class="docutils literal notranslate"><span class="pre">'monopole:9:R/Q</span> <span class="pre">[Ohm]'</span></code>, and <code class="docutils literal notranslate"><span class="pre">cav.show_fields(mode=8)</span></code>.</p>
+<p>Where modes of several polarisations sit in one table, the key <code class="docutils literal notranslate"><span class="pre">'&lt;m&gt;-&lt;mode&gt;'</span></code>
+names a mode: the azimuthal order first, then the mode counted from 0. The
+<code class="docutils literal notranslate"><span class="pre">mode_index</span></code> column of <code class="docutils literal notranslate"><span class="pre">cav.eigenmode.qois_df</span></code>, the keys of
+<code class="docutils literal notranslate"><span class="pre">cav.eigenmode_qois_all_modes</span></code> and the per-mode UQ statistics all use it, so
+<code class="docutils literal notranslate"><span class="pre">'0-0'</span></code> is the lowest monopole mode and <code class="docutils literal notranslate"><span class="pre">'1-0'</span></code> the lowest dipole mode.</p>
 <h2 id="objective-names"><span id="id2"></span>Objective names<a class="headerlink" href="#objective-names" title="Link to this heading">¶</a></h2>
 <p>Monopole and m-pole results share QOI names (<code class="docutils literal notranslate"><span class="pre">freq</span> <span class="pre">[MHz]</span></code>, <code class="docutils literal notranslate"><span class="pre">R/Q</span> <span class="pre">[Ohm]</span></code>,
 <code class="docutils literal notranslate"><span class="pre">G</span> <span class="pre">[Ohm]</span></code>, …), so every UQ and optimisation objective names its polarisation, and
@@ -3725,6 +3730,10 @@ objective naming a QOI or a mode the run does not produce; the message lists wha
 is available. Naming a polarisation is enough to have it solved: a UQ run adds it
 to <code class="docutils literal notranslate"><span class="pre">eigenmode_config['polarisation']</span></code>. Wakefield objectives (<code class="docutils literal notranslate"><span class="pre">ZL</span></code>, <code class="docutils literal notranslate"><span class="pre">ZT</span></code>)
 take no polarisation.</p>
+<p>The same names read a single result: <code class="docutils literal notranslate"><span class="pre">cav.eigenmode.qoi('dipole:2:freq</span> <span class="pre">[MHz]')</span></code>
+returns the frequency of the second dipole mode. There the unit can be left out
+(<code class="docutils literal notranslate"><span class="pre">'dipole:2:freq'</span></code>), as everywhere results are read. An objective in a
+<code class="docutils literal notranslate"><span class="pre">uq_config</span></code> or an optimisation names its quantity in full.</p>
 <p><code class="docutils literal notranslate"><span class="pre">mode_of_interest</span></code> can be an int, a list, or a dict keyed by polarisation:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><code><span class="s1">'mode_of_interest'</span><span class="p">:</span> <span class="mi">9</span>                                        <span class="c1"># every polarisation</span>
 <span class="s1">'mode_of_interest'</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">]</span>                                <span class="c1"># three, for every one</span>
