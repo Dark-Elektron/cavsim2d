@@ -9,5 +9,6 @@ This section provides the mathematical foundation and numerical implementation d
 
    theory/eigenmode
    theory/wakefield
+   theory/frequency_domain
    theory/multipacting
    theory/uq

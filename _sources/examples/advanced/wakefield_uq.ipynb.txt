@@ -7,11 +7,15 @@
    "source": [
     "# Wakefield under uncertainty\n",
     "\n",
-    "> Uncertainty quantification plugs into every analysis. A run is deterministic until you add a `uq_config`; with it, the analysis is evaluated over a small Stroud-3 quadrature of the uncertain geometry and returns a distribution (mean, standard deviation). The same pattern works for eigenmode, tuning, wakefield, and optimisation.\n",
+    "A `uq_config` in a wakefield run spreads the impedance. The figure of merit here is the\n",
+    "peak longitudinal impedance $|Z_\\parallel|$ in chosen frequency windows: a `ZL`\n",
+    "objective, `['min', 'ZL', [f0, f1, ...]]`, whose windows are the consecutive pairs of\n",
+    "frequencies in the list, in GHz. With a `uq_config`, each window's peak comes back as a\n",
+    "mean and a standard deviation over the perturbed shapes.\n",
     "\n",
-    "Here the analysis is the wakefield / impedance solve (ABCI). The figure of merit is the peak longitudinal impedance $|Z_\\parallel|$ in chosen frequency windows — a `ZL` objective, `[goal, 'ZL', [f0, f1, …]]`, whose windows are the consecutive pairs of the frequency list (GHz). With a `uq_config`, each window's peak comes back as a mean ± standard deviation over the perturbed geometries instead of a single number.\n",
-    "\n",
-    "> Needs ABCI, downloaded from KEK (see the [installation page](../../installation)), on Windows or with `wine` elsewhere. ABCI needs beam pipes at both ends, so the cavity is built with `beampipe='both'`. See the [wakefield guide](../../wakefield) and the deterministic [wakefield example](../wakefield/impedance.ipynb)."
+    "> Needs ABCI, downloaded from KEK (see the [installation page](../../installation)), on\n",
+    "> Windows or with `wine` elsewhere. See the [wakefield guide](../../wakefield) and the\n",
+    "> [wakefield tutorial](../../tutorials/07_wakefield.ipynb)."
    ]
   },
   {
@@ -20,10 +24,10 @@
    "id": "eeaa7e59",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-27T09:59:21.543580Z",
-     "iopub.status.busy": "2026-10-27T09:59:21.543422Z",
-     "iopub.status.idle": "2026-10-27T09:59:23.530946Z",
-     "shell.execute_reply": "2026-10-27T09:59:23.530069Z"
+     "iopub.execute_input": "2026-11-28T14:44:12.468641Z",
+     "iopub.status.busy": "2026-11-28T14:44:12.468431Z",
+     "iopub.status.idle": "2026-11-28T14:44:14.897869Z",
+     "shell.execute_reply": "2026-11-28T14:44:14.896894Z"
     }
    },
    "outputs": [],
@@ -44,9 +48,11 @@
    "id": "8767b8dc",
    "metadata": {},
    "source": [
-    "## 1. The cavity and the uncertainty\n",
+    "## 1. The cavity and the tolerances\n",
     "\n",
-    "A TESLA-like mid-cell in a one-cavity study (UQ perturbs the geometry, so it runs through `Study`, not a bare `Cavity`). The `uq_config` puts a 0.05 mm spread on the ellipse semi-axes `A, B` (`delta` is an additive perturbation in mm) and asks for the `ZL` peaks in two windows: 0.2–2.0 GHz and 2.0–5.0 GHz."
+    "A TESLA mid cell with beam pipes, in a study. Its equator half-axes `A` and `B` vary by\n",
+    "up to 0.05 mm either side of their nominal values, and the run asks for the peak `ZL` in\n",
+    "two windows: 0.2 to 2.0 GHz and 2.0 to 5.0 GHz."
    ]
   },
   {
@@ -55,10 +61,10 @@
    "id": "8790673e",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-27T09:59:23.533429Z",
-     "iopub.status.busy": "2026-10-27T09:59:23.533134Z",
-     "iopub.status.idle": "2026-10-27T09:59:23.546821Z",
-     "shell.execute_reply": "2026-10-27T09:59:23.545990Z"
+     "iopub.execute_input": "2026-11-28T14:44:14.900359Z",
+     "iopub.status.busy": "2026-11-28T14:44:14.900048Z",
+     "iopub.status.idle": "2026-11-28T14:44:14.912613Z",
+     "shell.execute_reply": "2026-11-28T14:44:14.911735Z"
     }
    },
    "outputs": [],
@@ -94,10 +100,10 @@
    "id": "f222be4a",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-27T09:59:23.548755Z",
-     "iopub.status.busy": "2026-10-27T09:59:23.548593Z",
-     "iopub.status.idle": "2026-10-27T10:17:22.700610Z",
-     "shell.execute_reply": "2026-10-27T10:17:22.699733Z"
+     "iopub.execute_input": "2026-11-28T14:44:14.914916Z",
+     "iopub.status.busy": "2026-11-28T14:44:14.914684Z",
+     "iopub.status.idle": "2026-11-28T14:59:01.062419Z",
+     "shell.execute_reply": "2026-11-28T14:59:01.061558Z"
     }
    },
    "outputs": [
@@ -131,10 +137,10 @@
    "id": "e0646e1a",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-27T10:17:22.703095Z",
-     "iopub.status.busy": "2026-10-27T10:17:22.702897Z",
-     "iopub.status.idle": "2026-10-27T10:17:22.719786Z",
-     "shell.execute_reply": "2026-10-27T10:17:22.718736Z"
+     "iopub.execute_input": "2026-11-28T14:59:01.064266Z",
+     "iopub.status.busy": "2026-11-28T14:59:01.064048Z",
+     "iopub.status.idle": "2026-11-28T14:59:01.075170Z",
+     "shell.execute_reply": "2026-11-28T14:59:01.074370Z"
     }
    },
    "outputs": [
@@ -216,10 +222,10 @@
    "id": "eb81f9a9",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-27T10:17:22.723136Z",
-     "iopub.status.busy": "2026-10-27T10:17:22.722822Z",
-     "iopub.status.idle": "2026-10-27T10:17:23.047619Z",
-     "shell.execute_reply": "2026-10-27T10:17:23.046670Z"
+     "iopub.execute_input": "2026-11-28T14:59:01.077160Z",
+     "iopub.status.busy": "2026-11-28T14:59:01.076965Z",
+     "iopub.status.idle": "2026-11-28T14:59:01.428183Z",
+     "shell.execute_reply": "2026-11-28T14:59:01.427320Z"
     }
    },
    "outputs": [
@@ -232,21 +238,10 @@
      },
      "metadata": {},
      "output_type": "display_data"
-    },
-    {
-     "data": {
-      "text/plain": [
-       "{'ZL [max(0.2<f<2.0)]': <Axes: label='ZL [max(0.2<f<2.0)]', ylabel='ZL [max(0.2<f<2.0)]'>,\n",
-       " 'ZL [max(2.0<f<5.0)]': <Axes: label='ZL [max(2.0<f<5.0)]', ylabel='ZL [max(2.0<f<5.0)]'>}"
-      ]
-     },
-     "execution_count": 5,
-     "metadata": {},
-     "output_type": "execute_result"
     }
    ],
    "source": [
-    "cavs.wakefield.plot_hom_scatter(uq=True)"
+    "cavs.wakefield.plot_hom_scatter(uq=True);"
    ]
   },
   {
@@ -254,7 +249,8 @@
    "id": "df9e729d",
    "metadata": {},
    "source": [
-    "See also: [eigenmode UQ](eigenmode_uq.ipynb), [robust tuning](robust_tuning.ipynb) and [robust optimisation](robust_optimisation.ipynb)."
+    "See also: [multicell wakefield under uncertainty](../wakefield/multicell_uq.ipynb), and\n",
+    "the [uncertainty quantification guide](../../uq)."
    ]
   }
  ],

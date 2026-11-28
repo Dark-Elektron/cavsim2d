@@ -156,22 +156,10 @@
      },
      "metadata": {},
      "output_type": "display_data"
-    },
-    {
-     "data": {
-      "text/plain": [
-       "(<Figure size 600x600 with 2 Axes>,\n",
-       " array([<Axes: xlabel='Iteration', ylabel='L_el'>,\n",
-       "        <Axes: xlabel='Iteration', ylabel='freq [MHz]'>], dtype=object))"
-      ]
-     },
-     "execution_count": 3,
-     "metadata": {},
-     "output_type": "execute_result"
     }
    ],
    "source": [
-    "cav.tune.plot_convergence()"
+    "cav.tune.plot_convergence();"
    ]
   },
   {
@@ -409,7 +397,7 @@
     "  what an unbracketed root-finder assumes; this one turns over, and that is the whole\n",
     "  explanation.\n",
     "\n",
-    "See [tuning to a frequency](tune_to_frequency.ipynb) for the straightforward case, and\n",
+    "See [the tuning tutorial](../../tutorials/04_tuning.ipynb) for the straightforward case, and\n",
     "[tuning to a figure of merit](qoi_targets.ipynb) for what changes once there is more than\n",
     "one target — including a staged tune that reports a genuine no-solution."
    ]

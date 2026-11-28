@@ -1,71 +1,123 @@
-Uncertainty Quantification
+Uncertainty quantification
 ==========================
 
-The uncertainty quantification (UQ) module propagates fabrication tolerances and alignment errors through the solver chain to compute the statistical distribution (mean and standard deviation) of the RF figures of merit. This enables designers to assess how manufacturing variability impacts cavity performance before committing to a fabrication run.
+No cavity is built exactly to its drawing. Uncertainty quantification (UQ) asks how
+far the figures of merit spread when the dimensions vary within their tolerances. In
+cavsim2d you add a ``uq_config`` to an ordinary run: the analysis then solves a set of
+perturbed shapes as well as the nominal one, and reports a mean and a standard
+deviation for each figure of merit instead of a single value.
 
-Interface
-*********
-UQ capabilities are integrated directly into existing analyses by nesting a ``uq_config`` sub-dictionary inside the solver configuration (e.g. inside ``eigenmode_config`` or ``wakefield_config``):
+:doc:`tutorials/10_uncertainty` teaches the basics; this page is the full reference.
+
+Running it
+**********
+Put the ``uq_config`` inside the configuration of the run:
 
 .. code-block:: python
 
     uq_config = {
-        'variables': ['L', 'Req'],
-        'delta': [0.05, 0.05],
-        'method': ['Quadrature', 'Stroud3'],
-        'distribution': 'gaussian',
-        'cell_type': 'mid-cell',
-        'cell_complexity': 'simplecell'
+        'variables': ['A', 'B'],                 # the dimensions that vary
+        'delta': [0.2, 0.2],                     # by how much, in mm
+        'method': ['Quadrature', 'Stroud3'],     # how the shapes are chosen
+        'objectives': ['monopole:freq [MHz]', 'monopole:R/Q [Ohm]'],
     }
+    study.run_eigenmode({'uq_config': uq_config})
 
-    eigenmode_config = {
-        'processes': 3,
-        'rerun': True,
-        'boundary_conditions': 'mm',
-        'uq_config': uq_config
-    }
+    study.uq_fm_results                          # mean ('expe') and spread ('stdDev')
+    study.eigenmode.plot_fm_scatter(uq=True)     # mean and spread beside the nominal
 
-    cavs.run_eigenmode(eigenmode_config)
+The same ``uq_config`` goes into a wakefield run, a tune or an optimisation:
 
-This runs the eigenmode solver at a set of perturbed geometry points (quadrature nodes) and aggregates the results into statistical moments.
+- in ``wakefield_config``, it spreads the loss and kick factors and the impedance;
+- in ``tune_config``, the tuner brings the mean frequency to the target, rather than
+  the nominal cavity's (robust tuning);
+- in an optimisation config, candidates are ranked by their mean and spread
+  (robust optimisation).
 
-Configuration Settings
-**********************
+The how-to guides at the end of this page show each one.
+
+What ``delta`` means
+********************
+``delta`` is added to the dimension, in the dimension's own unit: millimetres, or
+metres for an RF gun. ``'perturbation_mode': 'mul'`` makes it a fraction of the
+dimension instead (``0.01`` for 1 %).
+
+How the dimension then varies depends on ``method``:
+
+- A quadrature rule, ``['Quadrature', 'Stroud3']`` (the default) or
+  ``['Quadrature', 'Stroud5']``, and Latin hypercube sampling, ``['lhs', N]``, vary
+  each dimension evenly between ``-delta`` and ``+delta``: a uniform spread whose
+  standard deviation is ``delta`` divided by :math:`\sqrt{3}`.
+- ``['normal', N]`` draws ``N`` shapes at random from a normal distribution whose
+  standard deviation is ``delta``.
+
+``Stroud3`` needs the fewest solves, twice the number of varied dimensions, and gives
+the mean and the standard deviation. ``['normal', N]`` costs ``N`` solves, but gives
+the whole distribution, which ``cav.eigenmode.plot_fm_distribution()`` draws.
+
+Settings
+********
 
 ``variables``
-   *(list of str)* The geometric variables to perturb, e.g. ``['L', 'Req']``. Each variable corresponds to a dimension of the elliptical cell parameterisation (see :doc:`quickstart` for the parameter naming convention).
+   *(list of str)* The dimensions that vary, by the names the cavity uses for them:
+   ``'A'``, ``'Req'`` and so on for an elliptical cell, ``'p2_r'`` for a spline,
+   ``'L3'`` for an RF gun. ``cav.tune_variables()`` lists them.
 
 ``delta``
-   *(list of float)* The perturbation magnitude for each variable (in mm). Interpreted as the standard deviation when ``distribution`` is ``'gaussian'``, or the half-width when ``distribution`` is ``'uniform'``.
+   *(list of float)* How much each dimension varies; see `What delta means`_.
 
 ``method``
-   *(list)* The UQ evaluation method. The recommended default is ``['Quadrature', 'Stroud3']``, which uses Stroud's third-order symmetric cubature rule. This minimises the number of simulation evaluations while capturing second-order statistical moments.
+   *(list, default* ``['Quadrature', 'Stroud3']`` *)* How the perturbed shapes are
+   chosen; see `What delta means`_.
 
-``distribution``
-   *(str, default:* ``'gaussian'`` *)* Probability distribution model: ``'gaussian'`` (normal) or ``'uniform'``.
+``perturbation_mode``
+   *(str, default* ``'add'`` *)* ``'add'`` adds ``delta`` to the dimension;
+   ``'mul'`` multiplies the dimension by ``1 + delta``.
+
+``objectives``
+   *(list of str)* The figures of merit to collect, named as in an optimisation, for
+   example ``'monopole:freq [MHz]'``.
+
+``cell``
+   *(default* ``'all'`` *)* With ``'all'``, a variable varies in every type of cell
+   separately: ``'A'`` becomes ``A_m``, ``A_el`` and ``A_er``, each with its own
+   spread. Any other value takes the variables exactly as named, so ``['A_m']`` varies
+   the inner cells' ``A`` alone.
 
 ``cell_type``
-   *(str, default:* ``'mid-cell'`` *)* The type of cell to which the perturbation is applied.
+   *(str, default* ``'mid-cell'`` *)* In a robust tune, the type of cell whose
+   variables vary: ``'mid-cell'`` or ``'end-cell'``.
 
 ``cell_complexity``
-   *(str, default:* ``'simplecell'`` *)* Determines whether perturbations are applied to a single cell (``'simplecell'``) or the full multi-cell structure (``'multicell'``, where every half-cell becomes an independent random variable subject to the equator/iris continuity constraints). Both are available for eigenmode and wakefield UQ.
+   *(str, default* ``'simplecell'`` *)* ``'simplecell'`` varies each type of cell as a
+   whole; ``'multicell'`` varies every half-cell of a multicell cavity on its own; see
+   `Choosing a perturbation model`_.
+
+``independent_half_cells``
+   *(bool, default False)* With ``'multicell'``: draw every half-cell independently,
+   then weld the seams, as described below.
 
 ``processes``
-   *(int, default: 1)* Number of parallel processes for evaluating the perturbed quadrature nodes.
-
-Visualising Results
-*******************
-Once the UQ simulation finishes, the standard deviations are populated in the results database. You can compare the fundamental-mode quantities with error bars across different cavities:
-
-.. code-block:: python
-
-    cavs.eigenmode.plot_fm_scatter(uq=True)
+   *(int, default 1)* How many perturbed shapes to solve at once.
 
 .. important::
 
-   Running UQ perturbations near degenerate geometries can lead to errors. For example, applying perturbations to a cavity with geometric dimensions close to physical constraints (like some reentrant cavity designs) may produce invalid or self-intersecting shapes. Use ``cav.inspect()`` to verify that the perturbation range defined by ``delta`` does not push the geometry beyond its valid limits.
+   A large ``delta`` can push a shape past what its dimensions allow, for example
+   make two ellipses overlap, and such a shape cannot be built. Check the range first
+   with ``cav.inspect()``, which draws a cell with sliders for its dimensions.
 
-See the worked examples in :doc:`Advanced: UQ everywhere <examples/advanced/index>`.
+How-to guides
+*************
+
+.. toctree::
+   :maxdepth: 1
+
+   examples/advanced/eigenmode_uq
+   examples/eigenmode/multicell_uq_sa
+   examples/advanced/robust_tuning
+   examples/advanced/wakefield_uq
+   examples/wakefield/multicell_uq
+   examples/advanced/robust_optimisation
 
 Choosing a perturbation model
 *****************************
@@ -231,15 +283,14 @@ individual part, so it can express ``base`` but nothing finer. ``multicup`` and
     uq_config = {
         'variables': ['A', 'B', 'a', 'b', 'Ri', 'L', 'Req'],
         'delta': [0.3] * 7,                     # absolute tolerance, mm
-        'method': ['Normal', 500],
+        'method': ['normal', 500],
         'cell_complexity': 'multicell',
         'independent_half_cells': True,
         'objectives': ['monopole:freq [MHz]', 'monopole:R/Q [Ohm]'],
         'processes': 6,
     }
 
-    cavs.run_eigenmode({'processes': 1, 'boundary_conditions': 'mm',
-                        'uq_config': uq_config})
+    study.run_eigenmode({'boundary_conditions': 'mm', 'uq_config': uq_config})
 
 Comparing models and rules
 **************************
@@ -251,7 +302,7 @@ holding them, or loaded dictionaries::
     from cavsim2d import plot_uq_comparison
 
     plot_uq_comparison({'base': 'runs/base/uq', 'multicup': 'runs/multicup/uq'},
-                       nominal=cav.eigenmode_qois)
+                       nominal=cav.eigenmode.qois)
 
 The default view plots the mean with a :math:`\pm 1\sigma` error bar. That bar shows the
 spread of the ensemble, not the uncertainty of the mean itself, which is smaller by a

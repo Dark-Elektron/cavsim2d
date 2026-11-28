@@ -75,7 +75,7 @@ Devices that concatenate into a beam line with ``+``. See
 Analysis namespaces
 -------------------
 
-Reached as ``cav.eigenmode``, ``cav.wakefield``, ``cav.tune``,
+Reached as ``cav.eigenmode``, ``cav.wakefield``, ``cav.fds``, ``cav.tune``,
 ``cav.multipacting`` and ``study.optimisation``.
 
 .. autoclass:: cavsim2d.solvers.solver_objects.EigenmodeSolver
@@ -84,6 +84,11 @@ Reached as ``cav.eigenmode``, ``cav.wakefield``, ``cav.tune``,
    :show-inheritance:
 
 .. autoclass:: cavsim2d.solvers.solver_objects.WakefieldSolver
+   :members:
+   :inherited-members:
+   :show-inheritance:
+
+.. autoclass:: cavsim2d.solvers.fds_solver.FrequencyDomainSolver
    :members:
    :inherited-members:
    :show-inheritance:
@@ -105,6 +110,15 @@ Reached as ``cav.eigenmode``, ``cav.wakefield``, ``cav.tune``,
 
 Result objects
 --------------
+
+.. autoclass:: cavsim2d.solvers.fds.results.SweepResult
+   :members:
+
+.. autoclass:: cavsim2d.solvers.fds.rom.ReducedModel
+   :members: solve, eigenmodes, eigenmode_table, loaded_resonances, save, load
+
+.. autoclass:: cavsim2d.solvers.fds.concat.ConcatenatedSystem
+   :members: solve, eigenmode_table
 
 .. autoclass:: cavsim2d.solvers.eigenmode_result.EigenmodeResult
    :members:

@@ -100,16 +100,6 @@
      },
      "metadata": {},
      "output_type": "display_data"
-    },
-    {
-     "data": {
-      "text/plain": [
-       "<Axes: xlabel='$z$ [mm]', ylabel='$r$ [mm]'>"
-      ]
-     },
-     "execution_count": 2,
-     "metadata": {},
-     "output_type": "execute_result"
     }
    ],
    "source": [
@@ -122,7 +112,7 @@
     "# and it lands in ./pillbox/ next to you, ready for cav.save(...).\n",
     "cav.set_workspace(os.path.join(tempfile.mkdtemp(), 'pillbox'))\n",
     "\n",
-    "cav.plot('geometry')"
+    "cav.plot('geometry');"
    ]
   },
   {
@@ -242,20 +232,10 @@
      },
      "metadata": {},
      "output_type": "display_data"
-    },
-    {
-     "data": {
-      "text/plain": [
-       "BaseWebGuiScene"
-      ]
-     },
-     "execution_count": 5,
-     "metadata": {},
-     "output_type": "execute_result"
     }
    ],
    "source": [
-    "cav.show_mesh()"
+    "cav.show_mesh();"
    ]
   },
   {
@@ -284,21 +264,11 @@
      },
      "metadata": {},
      "output_type": "display_data"
-    },
-    {
-     "data": {
-      "text/plain": [
-       "BaseWebGuiScene"
-      ]
-     },
-     "execution_count": 6,
-     "metadata": {},
-     "output_type": "execute_result"
     }
    ],
    "source": [
     "# the accelerating field of the fundamental: |E| peaks on axis, as it must\n",
-    "cav.show_fields(mode=0, which='E')"
+    "cav.show_fields(mode=0, which='E');"
    ]
   },
   {
@@ -706,11 +676,8 @@
    "id": "aa092631",
    "metadata": {},
    "source": [
-    "Those TE crosses are worth a second look: an $(E_r, E_z)$-only formulation has no\n",
-    "azimuthal unknown at all, so a purely azimuthal $E_\\varphi$ field is *invisible* to it —\n",
-    "the monopole TE modes are not merely inaccurate, they are absent. `cavsim2d` solves\n",
-    "every $m$ on the same product space, so they are simply there, and correctly report\n",
-    "$R/Q = 0$.\n",
+    "The crosses are the monopole TE modes. Their electric field circles the axis and has no\n",
+    "component along it, so they cannot accelerate a beam, and they report $R/Q = 0$.\n",
     "\n",
     "## Where to go next\n",
     "\n",

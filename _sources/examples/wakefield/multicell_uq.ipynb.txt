@@ -7,20 +7,12 @@
    "source": [
     "# Multicell wakefield under uncertainty\n",
     "\n",
-    "> Uncertainty quantification plugs into every analysis. Add a `uq_config` and the\n",
-    "> analysis is evaluated over a quadrature of the uncertain geometry, returning a\n",
-    "> distribution (mean, standard deviation) instead of a single number.\n",
-    "\n",
-    "The [simplecell wakefield-UQ example](../advanced/wakefield_uq.ipynb) perturbs a cavity's\n",
-    "mid/end-cell parameter *groups*. Multicell UQ\n",
-    "(`uq_config['cell_complexity'] = 'multicell'`) goes finer: every half-cell becomes an\n",
-    "independent random variable, subject to the equator/iris continuity constraints — the same\n",
-    "parameterisation the [eigenmode multicell UQ/SA example](../eigenmode/multicell_uq_sa.ipynb)\n",
-    "uses, now driving the ABCI wakefield solve.\n",
-    "\n",
-    "The ABCI backend needs no special handling: the deck is written from the cavity's\n",
-    "`profile()`, which already renders an independently-varying multicell contour, so each\n",
-    "perturbed variant produces a correct deck automatically."
+    "[Wakefield under uncertainty](../advanced/wakefield_uq.ipynb) varies a cavity's dimensions\n",
+    "cell type by cell type: every inner cell takes the same draw. A real multicell cavity is\n",
+    "welded from parts formed one by one, so each cell differs. With\n",
+    "`uq_config['cell_complexity'] = 'multicell'`, every half-cell varies on its own, while\n",
+    "the halves that meet at an equator or an iris keep one shared dimension, as in the\n",
+    "[eigenmode multicell example](../eigenmode/multicell_uq_sa.ipynb)."
    ]
   },
   {
@@ -29,24 +21,22 @@
    "id": "5b629b1c",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-27T10:18:09.542342Z",
-     "iopub.status.busy": "2026-10-27T10:18:09.542197Z",
-     "iopub.status.idle": "2026-10-27T10:18:11.519736Z",
-     "shell.execute_reply": "2026-10-27T10:18:11.518841Z"
+     "iopub.execute_input": "2026-11-28T14:42:23.071793Z",
+     "iopub.status.busy": "2026-11-28T14:42:23.071626Z",
+     "iopub.status.idle": "2026-11-28T14:42:25.494849Z",
+     "shell.execute_reply": "2026-11-28T14:42:25.493842Z"
     }
    },
    "outputs": [],
    "source": [
     "import os\n",
     "import tempfile\n",
-    "import warnings\n",
     "\n",
     "import pandas as pd\n",
     "\n",
     "from cavsim2d import Study, EllipticalCavity\n",
     "from cavsim2d.utils.style import apply_style\n",
     "\n",
-    "warnings.filterwarnings('ignore')\n",
     "apply_style()"
    ]
   },
@@ -74,10 +64,10 @@
    "id": "101c21b9",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-27T10:18:11.522556Z",
-     "iopub.status.busy": "2026-10-27T10:18:11.522308Z",
-     "iopub.status.idle": "2026-10-27T10:18:11.535191Z",
-     "shell.execute_reply": "2026-10-27T10:18:11.534074Z"
+     "iopub.execute_input": "2026-11-28T14:42:25.497511Z",
+     "iopub.status.busy": "2026-11-28T14:42:25.497230Z",
+     "iopub.status.idle": "2026-11-28T14:42:25.513906Z",
+     "shell.execute_reply": "2026-11-28T14:42:25.513087Z"
     }
    },
    "outputs": [],
@@ -120,10 +110,10 @@
    "id": "005f7a90",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-27T10:18:11.537209Z",
-     "iopub.status.busy": "2026-10-27T10:18:11.537022Z",
-     "iopub.status.idle": "2026-10-27T10:20:14.820480Z",
-     "shell.execute_reply": "2026-10-27T10:20:14.819699Z"
+     "iopub.execute_input": "2026-11-28T14:42:25.516278Z",
+     "iopub.status.busy": "2026-11-28T14:42:25.516054Z",
+     "iopub.status.idle": "2026-11-28T14:44:06.722916Z",
+     "shell.execute_reply": "2026-11-28T14:44:06.722091Z"
     }
    },
    "outputs": [
@@ -159,10 +149,10 @@
    "id": "d8811f76",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-27T10:20:14.823142Z",
-     "iopub.status.busy": "2026-10-27T10:20:14.822934Z",
-     "iopub.status.idle": "2026-10-27T10:20:14.835716Z",
-     "shell.execute_reply": "2026-10-27T10:20:14.834929Z"
+     "iopub.execute_input": "2026-11-28T14:44:06.725003Z",
+     "iopub.status.busy": "2026-11-28T14:44:06.724835Z",
+     "iopub.status.idle": "2026-11-28T14:44:06.737165Z",
+     "shell.execute_reply": "2026-11-28T14:44:06.736356Z"
     }
    },
    "outputs": [
@@ -254,10 +244,10 @@
    "id": "e60740ad",
    "metadata": {
     "execution": {
-     "iopub.execute_input": "2026-10-27T10:20:14.837696Z",
-     "iopub.status.busy": "2026-10-27T10:20:14.837536Z",
-     "iopub.status.idle": "2026-10-27T10:20:15.342709Z",
-     "shell.execute_reply": "2026-10-27T10:20:15.341762Z"
+     "iopub.execute_input": "2026-11-28T14:44:06.739272Z",
+     "iopub.status.busy": "2026-11-28T14:44:06.739078Z",
+     "iopub.status.idle": "2026-11-28T14:44:07.368427Z",
+     "shell.execute_reply": "2026-11-28T14:44:07.367669Z"
     }
    },
    "outputs": [
@@ -270,23 +260,10 @@
      },
      "metadata": {},
      "output_type": "display_data"
-    },
-    {
-     "data": {
-      "text/plain": [
-       "{'ZL [max(0.2<f<2.0)]': <Axes: label='ZL [max(0.2<f<2.0)]', ylabel='ZL [max(0.2<f<2.0)]'>,\n",
-       " 'ZL [max(2.0<f<5.0)]': <Axes: label='ZL [max(2.0<f<5.0)]', ylabel='ZL [max(2.0<f<5.0)]'>,\n",
-       " 'ZT [max(0.2<f<2.0)]': <Axes: label='ZT [max(0.2<f<2.0)]', ylabel='ZT [max(0.2<f<2.0)]'>,\n",
-       " 'ZT [max(2.0<f<5.0)]': <Axes: label='ZT [max(2.0<f<5.0)]', ylabel='ZT [max(2.0<f<5.0)]'>}"
-      ]
-     },
-     "execution_count": 5,
-     "metadata": {},
-     "output_type": "execute_result"
     }
    ],
    "source": [
-    "cavs.wakefield.plot_hom_scatter(uq=True)"
+    "cavs.wakefield.plot_hom_scatter(uq=True);"
    ]
   },
   {

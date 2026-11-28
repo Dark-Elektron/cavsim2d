@@ -1,130 +1,140 @@
-Geometry Optimisation
-=====================
+Optimisation
+============
 
-The geometry optimisation module uses a multi-objective genetic algorithm (GA) to automatically search the cavity design space for Pareto-optimal shapes that satisfy specified RF performance targets. It integrates the eigenmode solver, frequency tuning, and — optionally — the wakefield solver into a single automated pipeline.
+An optimisation searches a range of cavity shapes for the best ones. You give the
+dimensions to vary and their ranges, and the figures of merit to make large or small.
+Figures of merit usually pull against each other (a lower peak field, for example,
+costs R/Q), so there is no single best shape. The search returns the Pareto front
+instead: the shapes that no other shape beats in every objective at once. It uses a
+genetic algorithm, which breeds new candidates from the best so far, and tunes every
+candidate to the target frequency before it scores it.
 
-Interface
-*********
-To run the geometry optimisation:
+:doc:`tutorials/09_optimisation` teaches the basics; this page is the full reference.
+
+Running it
+**********
+An optimisation starts from a cavity in a study, the template. Each candidate is the
+template with the dimensions in ``bounds`` changed; the dimensions you leave out keep
+the template's values.
 
 .. code-block:: python
 
-    cavs.run_optimisation(optimisation_config)
+    study = Study('my_optimisation')
+    study.add_cavity(EllipticalCavity(1, mid_cell, beampipe='none'), names='template')
 
-Configuration Dictionary
-************************
-Optimisation is driven by a nested configuration dictionary. ``study.optimisation.config_sample`` returns a complete, valid template to start from (see :doc:`configuration`):
+    study.run_optimisation({
+        'bounds': {'A': [40, 44], 'B': [40, 46], 'a': [10, 13], 'b': [17, 21]},
+        'objectives': [['min', 'monopole:Epk/Eacc []'],
+                       ['max', 'monopole:R/Q [Ohm]']],
+        'tune_config': {'freqs': 1300, 'cell_type': {'mid-cell': 'Req'}},
+        'initial_points': 10,
+        'no_of_generation': 3,
+    })
 
-.. code-block:: python
+Any cavity can be the template, a spline or an RF gun as well as an elliptical cell,
+and ``bounds`` takes its own dimension names: ``'p2_z'`` for a spline control point,
+for example, or ``'L3'`` for a gun (in metres).
 
-    optimisation_config = {
-        'tune_config': {
-            'freqs': 801.58,
-            'cell_type': {'mid-cell': 'Req'},
-            'processes': 1
-        },
-        'bounds': {
-            'A': [20.0, 80.0],
-            'B': [20.0, 80.0],
-            'a': [10.0, 60.0],
-            'b': [10.0, 60.0],
-            'Ri': [60.0, 85.0],
-            'L': [93.5, 93.5],
-            'Req': [170.0, 170.0]
-        },
-        'objectives': [
-            ['min', 'monopole:Epk/Eacc []'],
-            ['min', 'monopole:Bpk/Eacc [mT/MV/m]'],
-            ['max', 'monopole:R/Q [Ohm]'],
-            ['min', 'ZL', [1, 2, 5]],
-            ['min', 'ZT', [1, 2, 3, 5]]
-        ],
-        'initial_points': 5,
-        'method': {
-            'LHS': {'seed': 5}
-        },
-        'no_of_generation': 2,
-        'crossover_factor': 5,
-        'elites_for_crossover': 2,
-        'mutation_factor': 5,
-        'chaos_factor': 5
-    }
-
-Settings description:
-
-``tune_config``
-   *(dict)* The tuning setup applied to every generated candidate geometry. This ensures each design is tuned to the exact target frequency before its RF objectives are evaluated. See :doc:`tuning` for details.
-
-   .. note::
-
-      A 2-cell candidate tunes to a *family* of designs (see :doc:`examples/tuning/two_cell_design_family`) rather than a single geometry, and each family member is evaluated and ranked on its own — so one candidate contributes several rows to the history. Set ``tune_config['equal_cell_freq'] = True`` to instead evaluate only the single each-cell-at-frequency design, or ``tune_config['n_family']`` to change how many members are tried.
+Settings
+********
+``study.optimisation.config_sample`` returns every setting with its default;
+:ref:`config-optimisation` describes them.
 
 ``bounds``
-   *(dict)* Defines the search bounds ``[lower, upper]`` for each geometric variable (in mm). Variables that should remain constant must be entered with identical upper and lower bounds (e.g. ``'L': [93.5, 93.5]``).
+   *(dict)* The range, ``[lower, upper]``, of each dimension to vary, in the
+   template's units (mm, except for an RF gun). Equal bounds hold a dimension fixed.
 
 ``objectives``
-   *(list of lists)* Specifies the optimisation objectives. Each entry is a list with the structure ``[direction, metric, ...]``:
+   *(list)* One ``[direction, name]`` per objective. The direction is ``'min'`` or
+   ``'max'``. The name is a figure of merit with its polarisation in front, as
+   ``'monopole:Epk/Eacc []'`` or ``'dipole:R/Q [Ohm]'``; see
+   :ref:`objective-names`. Two wakefield objectives are also available:
+   ``['min', 'ZL', [1, 2, 5]]`` and ``['min', 'ZT', [1, 2, 3, 5]]`` minimise the
+   peak longitudinal or transverse impedance in each frequency interval, in GHz,
+   between the listed values.
 
-   - Direction: ``'min'`` (minimise), ``'max'`` (maximise), or ``'equal'`` (target a specific value).
-   - Metric: A QOI key prefixed with the polarisation name (e.g. ``'monopole:Epk/Eacc []'``, ``'monopole:freq [MHz]'``).
-   - For wakefield impedance objectives (``'ZL'`` or ``'ZT'``), the third element is a list of frequency intervals (in GHz) over which the peak impedance is evaluated.
+``tune_config``
+   *(dict)* How each candidate is tuned before it is scored; see :doc:`tuning`. A
+   figure of merit that must have an exact value, such as R/Q = 157 Ohm, belongs in
+   its ``qoi_targets``, not in ``objectives``: an objective is only traded off
+   against the others, never met exactly.
 
 ``initial_points``
-   *(int)* Number of initial candidate designs to evaluate before the GA evolution begins.
+   *(int, default 5)* How many candidates to score before the first generation.
 
 ``method``
-   *(dict)* Method used for initial point generation. The default is Latin Hypercube Sampling (``LHS``), which provides good space-filling coverage.
+   *(dict, default* ``{'LHS': {'seed': 5}}`` *)* How the first candidates are spread
+   over the bounds. Latin hypercube sampling (``LHS``) covers the range evenly; the
+   seed makes the run repeatable.
 
 ``no_of_generation``
-   *(int)* Number of GA generations to evolve.
+   *(int, default 100)* The largest number of generations. The search stops earlier
+   once the front stops improving; see `When the search stops`_.
 
-``crossover_factor`` / ``mutation_factor`` / ``chaos_factor``
-   *(int)* Weights governing how many offspring are generated via crossover, random mutations, and random chaos injections in each generation.
+``crossover_factor``, ``mutation_factor``, ``chaos_factor``
+   *(int, default 5 each)* How many new candidates each generation makes by crossing
+   two good candidates, by changing one at random, and from scratch.
 
 ``elites_for_crossover``
-   *(int)* Number of top-performing candidate designs retained in the parent pool for crossover.
+   *(int, default 2)* How many of the best candidates breed by crossover.
 
-Archive size and convergence
-****************************
-The elite archive is bounded and the search stops on ε‑progress — the additive ε‑indicator between successive Pareto fronts, which is Pareto‑compliant, needs no reference set, and decays monotonically to zero as the front stops improving.
+Two-cell candidates
+-------------------
+A two-cell cavity tunes to a family of designs rather than one (see :doc:`tuning`),
+and every member of the family is scored on its own, so one candidate adds several
+rows to the history. ``tune_config['equal_cell_freq'] = True`` scores only the design
+with every cell at the target frequency, and ``tune_config['n_family']`` changes how
+many members are tried.
 
-``archive_size``
-   *(int, default: 100)* Maximum size of the Pareto/elite archive. Each generation the surviving set is truncated to this many designs by non‑dominated sorting plus crowding distance (NSGA‑II environmental selection), so the front stops growing without bound. ``None`` restores the legacy unbounded archive.
+When the search stops
+---------------------
+After each generation the search compares the new front with the last one. When the
+front has improved by less than ``eps_tol`` (default ``1e-4``, as a fraction of each
+objective's range) for ``eps_consecutive`` generations in a row (default 3), the
+search stops. ``archive_size`` (default 100) caps how many of the best designs are
+kept from one generation to the next.
 
-``eps_tol`` / ``eps_consecutive``
-   *(float, default: 1e‑4) / (int, default: 3)* Stop when the ε‑progress stays below ``eps_tol`` (in normalised objective units) for ``eps_consecutive`` generations in a row. The hypervolume is still logged (``opt.hv_history``) as a quality metric, now against a reference point fixed once from the first front — but it no longer drives the stopping decision.
-
-Accessing Results
-*****************
-Results are saved to ``<project>/optimisation/`` and exposed as DataFrames under the ``optimisation`` namespace:
-
-.. code-block:: python
-
-    opt = cavs.optimisation
-    opt.history          # every evaluated candidate (geometry + objectives + generation)
-    opt.pareto           # the non-dominated designs
-    opt.pareto_history   # the Pareto front from each generation
-    opt.objective_vars   # the objective column names
-
-Each row carries the candidate's geometry variables and its objective values, so the front can be sorted and picked from directly, e.g. ``opt.pareto.sort_values('monopole:Epk/Eacc []')``.
-
-Visualisation
-*************
-The objective space can be viewed several ways via ``kind=`` (``'scatter'``, ``'pcp'`` parallel-coordinates, ``'radar'``, ``'heatmap'``), with ``normalise=True|False``:
+Reading the results
+*******************
+The results are saved in the study's ``optimisation`` folder and read as pandas
+DataFrames:
 
 .. code-block:: python
 
-    opt.plot_pareto(kind='scatter')      # pairwise scatter matrix of objectives
-    opt.plot_pareto(kind='pcp')          # parallel coordinates — one line per design
-    opt.plot_pareto(kind='radar')        # a polygon fingerprint per design
+    opt = study.optimisation
+    opt.pareto           # the designs on the Pareto front
+    opt.history          # every candidate scored, with its generation
+    opt.pareto_history   # the front after each generation
+    opt.objective_vars   # the names of the objective columns
+
+Each row holds a candidate's dimensions and its objectives, so the front can be sorted
+directly, for example ``opt.pareto.sort_values('monopole:Epk/Eacc []')``.
+
+The plots:
+
+.. code-block:: python
+
+    opt.plot_pareto()                    # the front, each objective against each other
+    opt.plot_pareto(kind='pcp')          # parallel coordinates: one line per design
+    opt.plot_pareto(kind='radar')        # one polygon per design
+    opt.plot_pareto(kind='heatmap')      # one row per design
     opt.plot_history(color_by_gen=True)  # every candidate, coloured by generation
-    opt.plot_pareto_history()            # the front from each generation
-    opt.plot_convergence()               # fitness against generation
+    opt.plot_pareto_history()            # the front after each generation
+    opt.plot_convergence()               # how much each generation improved the front
 
-Objectives may combine eigenmode QOIs (e.g. ``'monopole:Epk/Eacc []'``, ``'monopole:R/Q [Ohm]'``) with wakefield impedance targets (``'ZL'`` / ``'ZT'`` over frequency intervals), so a single run can trade off surface fields, shunt impedance and higher-order-mode impedance together.
+``normalise=True`` (the default) scales each objective to the range 0 to 1, so
+objectives of different sizes share one axis.
 
-Worked examples:
+How-to guides
+*************
 
-- :doc:`examples/optimisation/pareto` — a minimal two-objective run,
-- :doc:`examples/optimisation/visualising_results` — a three-objective run and the full set of result views,
-- :doc:`examples/optimisation/cavity_types` — optimising a non-elliptical (spline) cavity over its own variables.
+.. toctree::
+   :maxdepth: 1
+
+   examples/optimisation/visualising_results
+   examples/optimisation/whole_cavity_rq
+
+:doc:`examples/shapes/spline_cavity` optimises a spline cavity, and
+:doc:`examples/beamline/optimise_assembly` a cavity with its neighbours in a beam line.
+An optimisation that ranks candidates by their spread under manufacturing tolerances
+is in :doc:`uq`.

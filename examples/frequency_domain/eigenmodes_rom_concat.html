@@ -1,0 +1,4613 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+      
+        <link rel="prev" href="../eigenmode/dielectric_loss.html">
+      
+      
+        <link rel="next" href="cavity_impedance_abci.html">
+      
+      
+      <link rel="icon" href="">
+    
+    
+      
+        <title>Eigenmodes from reduced and joined models - cavsim2d 0.1.1 documentation</title>
+      
+    
+    
+      
+        
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+        <link rel="stylesheet" type="text/css" href="../../_static/sphinx_immaterial_theme.6efbe22605a23fcd6.min.css?v=b2ceb110" />
+        <link rel="stylesheet" type="text/css" href="../../_static/plot_directive.css" />
+        <link rel="stylesheet" type="text/css" href="../../_static/graphviz.css?v=4ae1632d" />
+        <link rel="stylesheet" type="text/css" href="../../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+        <link rel="stylesheet" type="text/css" href="../../_static/cavsim2d.css?v=93971e7c" />
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="blue">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#the-module" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../index.html" title="cavsim2d 0.1.1 documentation" class="md-header__button md-logo" aria-label="cavsim2d 0.1.1 documentation" data-md-component="logo">
+      <img src="../../_static/cavsim2d_logo.svg" alt="logo">
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            cavsim2d 0.1.1 documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Eigenmodes from reduced and joined models
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="blue"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 1 7 7c0 2.38-1.19 4.47-3 5.74V17a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-2.26C6.19 13.47 5 11.38 5 9a7 7 0 0 1 7-7M9 21v-1h6v1a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1m3-17a5 5 0 0 0-5 5c0 2.05 1.23 3.81 3 4.58V16h4v-2.42c1.77-.77 3-2.53 3-4.58a5 5 0 0 0-5-5"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="blue"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7M9 21a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-1H9z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      <label class="md-header__button md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+      </label>
+      <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Dark-Elektron/cavsim2d" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8M97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    cavsim2d
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../index.html" title="cavsim2d 0.1.1 documentation" class="md-nav__button md-logo" aria-label="cavsim2d 0.1.1 documentation" data-md-component="logo">
+      <img src="../../_static/cavsim2d_logo.svg" alt="logo">
+    </a>
+    cavsim2d 0.1.1 documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Dark-Elektron/cavsim2d" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 496 512"><!--! Font Awesome Free 6.7.2 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2024 Fonticons, Inc.--><path d="M165.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M244.8 8C106.1 8 0 113.3 0 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C428.2 457.8 496 362.9 496 252 496 113.3 383.5 8 244.8 8M97.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    cavsim2d
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_1" >
+        
+          
+          <label class="md-nav__link" for="__nav_1" id="__nav_1_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    <span>Getting started</span>
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_1">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Getting started</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../introduction.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Introduction</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../installation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Installation</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../quickstart.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Quickstart</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    <span>Tutorials</span>
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Tutorials</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_1" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../tutorials/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span>Tutorials</span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_1" id="__nav_2_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_1">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Tutorials</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/01_first_cavity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Your first cavity:<wbr> a pillbox</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/02_elliptical_cavity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>An elliptical cavity and its figures of merit</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/03_mesh_convergence.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Is the mesh fine enough?</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/04_tuning.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Tune a cell to a target frequency</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/05_multicell_tuning.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Tune a multicell cavity</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/06_studies.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Compare designs:<wbr> studies, sweeps and saved results</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/07_wakefield.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Wakefields and impedance</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/08_multipacting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Multipacting</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/09_optimisation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Shape optimisation</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/10_uncertainty.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Uncertainty quantification</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/11_beam_lines.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Beam lines</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../tutorials/12_custom_geometry.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Your own cavity shape</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    <span>User guide</span>
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            <span>User guide</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../concepts.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Concepts</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../geometry.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span>Geometry</span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_2">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Geometry</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2_1" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../geometry.html#how-to-guides" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span title="geometry:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_2_1" id="__nav_3_2_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_2_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_2_1">
+            <span class="md-nav__icon md-icon"></span>
+            <span title="geometry:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../shapes/spline_cavity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Spline cavities</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../shapes/rf_gun.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>RF guns</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../shapes/reentrant_cavity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Reentrant cavities</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../beamlines.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span>Beam lines</span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Beam lines</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3_1" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../beamlines.html#how-to-guides" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span title="beamlines:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_3_1" id="__nav_3_3_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_3_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3_1">
+            <span class="md-nav__icon md-icon"></span>
+            <span title="beamlines:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../beamline/taper.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>The taper element</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../beamline/bellows.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>The bellows element</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../studies/module_chain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Chaining a cavity into a module <wbr>(eigenmode + wakefield)</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../beamline/multi_cavity_module.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>A multi-<wbr>cavity module</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../beamline/optimise_assembly.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Optimising a cavity inside a beam line</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../eigenmode.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span>Eigenmode analysis</span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_4" id="__nav_3_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_4">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Eigenmode analysis</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4_1" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../eigenmode.html#how-to-guides" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span title="eigenmode:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_4_1" id="__nav_3_4_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_4_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_4_1">
+            <span class="md-nav__icon md-icon"></span>
+            <span title="eigenmode:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../convergence/convergence_qois.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Convergence:<wbr> can you trust these numbers?</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../eigenmode/dispersion.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Dispersion diagram:<wbr> passbands of a multicell cavity</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../eigenmode/dielectric_quartz_tube.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Dielectrics:<wbr> a quartz tube in a perturbation cavity</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../eigenmode/external_q_methods.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Three ways to compute the external Q</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_5" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../tuning.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span>Tuning</span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_5" id="__nav_3_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_5">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Tuning</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_5_1" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../tuning.html#how-to-guides" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span title="tuning:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_5_1" id="__nav_3_5_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_5_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_5_1">
+            <span class="md-nav__icon md-icon"></span>
+            <span title="tuning:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tuning/unreachable_target.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>When a tune does not reach its target:<wbr> read the convergence</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tuning/qoi_targets.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Tuning to a figure of merit, not just a frequency</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../wakefield.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span>Wakefield analysis</span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_6" id="__nav_3_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_6">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Wakefield analysis</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6_1" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../wakefield.html#how-to-guides" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span title="wakefield:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_6_1" id="__nav_3_6_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_6_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_6_1">
+            <span class="md-nav__icon md-icon"></span>
+            <span title="wakefield:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wakefield/parameter_sweep.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Wakefield:<wbr> varying a parameter</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../frequency_domain.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span>Frequency-<wbr>Domain Analysis</span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_7">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Frequency-<wbr>Domain Analysis</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7_1" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../frequency_domain.html#how-to-guides" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span title="frequency_domain:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_7_1" id="__nav_3_7_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_7_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_7_1">
+            <span class="md-nav__icon md-icon"></span>
+            <span title="frequency_domain:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="network_matrices.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Network matrices of an axisymmetric structure</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../multipacting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Multipacting</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../optimisation.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span>Optimisation</span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_9" id="__nav_3_9_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_9">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Optimisation</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_9_1" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../optimisation.html#how-to-guides" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span title="optimisation:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_9_1" id="__nav_3_9_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_9_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_9_1">
+            <span class="md-nav__icon md-icon"></span>
+            <span title="optimisation:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../optimisation/visualising_results.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Reading and visualising an optimisation</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../optimisation/whole_cavity_rq.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Optimising the end cells of a multicell cavity</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_10" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../uq.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span>Uncertainty quantification</span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_10" id="__nav_3_10_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_10">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Uncertainty quantification</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_10_1" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../uq.html#how-to-guides" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span title="uq:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_10_1" id="__nav_3_10_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_10_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_10_1">
+            <span class="md-nav__icon md-icon"></span>
+            <span title="uq:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/eigenmode_uq.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Uncertainty quantification of non-<wbr>elliptical cavities</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../eigenmode/multicell_uq_sa.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Multicell UQ and sensitivity analysis <wbr>(WEPB015)</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/robust_tuning.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Robust tuning</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/wakefield_uq.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Wakefield under uncertainty</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wakefield/multicell_uq.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Multicell wakefield under uncertainty</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../advanced/robust_optimisation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Robust optimisation</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_11" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../extending.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span>Writing a new cavity model</span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_11" id="__nav_3_11_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_11">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Writing a new cavity model</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_11_1" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../extending.html#how-to-guides" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span title="extending:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_11_1" id="__nav_3_11_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_11_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_11_1">
+            <span class="md-nav__icon md-icon"></span>
+            <span title="extending:how-to guides (reference label)"><span>How-<wbr>to guides</span></span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../custom_geometry/dome_cavity.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>A curved custom cavity:<wbr> eigenmode, multipacting and tuning</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    <span>Background</span>
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Background</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_1" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../background/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span>Background</span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_1" id="__nav_4_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_1_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_1">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Background</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tuning/two_cell_design_family.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Two-<wbr>cell design family:<wbr> is “each cell at the same frequency” special?</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../optimisation/whole_cavity_field_flatness.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Why whole-<wbr>cavity tuning needs field flatness</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../theory.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span>Theory and Numerical Formulation</span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Theory and Numerical Formulation</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/eigenmode.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Eigenmode Analysis</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/wakefield.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Wakefield Analysis</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/frequency_domain.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Frequency-<wbr>Domain Analysis</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/multipacting.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Multipacting Analysis</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../theory/uq.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Uncertainty Quantification and Sensitivity Analysis</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    <span>Validation</span>
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Validation</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../validation/index.html" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span>Validation</span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_1" id="__nav_5_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_1_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5_1">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Validation</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_1_1" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../validation/index.html#against-other-methods-and-codes" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    <span title="validation/index:against other methods and codes (reference label)"><span>Against other methods and codes</span></span>
+    
+  </span>
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_1_1" id="__nav_5_1_1_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_5_1_1_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_5_1_1">
+            <span class="md-nav__icon md-icon"></span>
+            <span title="validation/index:against other methods and codes (reference label)"><span>Against other methods and codes</span></span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../eigenmode/pillbox.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Eigenmode analysis:<wbr> the pillbox cavity</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../convergence/mesh_convergence.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Mesh convergence:<wbr> how fine is fine enough?</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../convergence/solver_settings.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Solver settings:<wbr> time against accuracy</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../eigenmode/open_boundary_impedance.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Open boundaries <wbr>(PML) and the radiated impedance</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../eigenmode/dielectric_loss.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Dielectric loss:<wbr> perturbation vs the full complex eigenproblem</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    <span>Eigenmodes from reduced and joined models</span>
+    
+  </span>
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="#" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Eigenmodes from reduced and joined models</span>
+    
+  </span>
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary">
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-module" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="examples/frequency_domain/eigenmodes_rom_concat:1. the module (reference label)"><span>1.<wbr> The module</span></span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-eigenmode-solver" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="examples/frequency_domain/eigenmodes_rom_concat:2. the eigenmode solver (reference label)"><span>2.<wbr> The eigenmode solver</span></span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-reduced-model-of-the-whole-module" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="examples/frequency_domain/eigenmodes_rom_concat:3. a reduced model of the whole module (reference label)"><span>3.<wbr> A reduced model of the whole module</span></span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-two-cavities-solved-apart-and-joined" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="examples/frequency_domain/eigenmodes_rom_concat:4. the two cavities solved apart and joined (reference label)"><span>4.<wbr> The two cavities solved apart and joined</span></span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#comparison" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="examples/frequency_domain/eigenmodes_rom_concat:5. comparison (reference label)"><span>5.<wbr> Comparison</span></span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#loaded-resonances" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="examples/frequency_domain/eigenmodes_rom_concat:6. loaded resonances (reference label)"><span>6.<wbr> Loaded resonances</span></span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#summary" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="examples/frequency_domain/eigenmodes_rom_concat:summary (reference label)"><span>Summary</span></span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cavity_impedance_abci.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Impedance spectrum of a cavity:<wbr> frequency domain against ABCI</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="beam_impedance_abci.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Beam coupling impedance:<wbr> frequency domain against ABCI</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    <span>Reference</span>
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            <span>Reference</span>
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../configuration.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Configuration reference</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>API Reference</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../glossary.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>Glossary</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../references.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    <span>References</span>
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary">
+  
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#the-module" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="examples/frequency_domain/eigenmodes_rom_concat:1. the module (reference label)"><span>1.<wbr> The module</span></span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-eigenmode-solver" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="examples/frequency_domain/eigenmodes_rom_concat:2. the eigenmode solver (reference label)"><span>2.<wbr> The eigenmode solver</span></span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-reduced-model-of-the-whole-module" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="examples/frequency_domain/eigenmodes_rom_concat:3. a reduced model of the whole module (reference label)"><span>3.<wbr> A reduced model of the whole module</span></span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-two-cavities-solved-apart-and-joined" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="examples/frequency_domain/eigenmodes_rom_concat:4. the two cavities solved apart and joined (reference label)"><span>4.<wbr> The two cavities solved apart and joined</span></span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#comparison" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="examples/frequency_domain/eigenmodes_rom_concat:5. comparison (reference label)"><span>5.<wbr> Comparison</span></span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#loaded-resonances" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="examples/frequency_domain/eigenmodes_rom_concat:6. loaded resonances (reference label)"><span>6.<wbr> Loaded resonances</span></span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#summary" class="md-nav__link">
+    
+    <span class="md-ellipsis">
+      <span title="examples/frequency_domain/eigenmodes_rom_concat:summary (reference label)"><span>Summary</span></span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset" role="main">
+                
+                
+                  
+
+
+<h1 id="eigenmodes-from-reduced-and-joined-models">Eigenmodes from reduced and joined models<a class="headerlink" href="#eigenmodes-from-reduced-and-joined-models" title="Link to this heading">¶</a></h1>
+<p>The frequency-domain solver works with the same finite element matrices as the
+eigenmode solver. Its resonances with every port left open are the eigenmode
+solver’s resonances with magnetic-wall pipe ends, <code class="docutils literal notranslate"><span class="pre">boundary_conditions='mm'</span></code>.
+A reduced model keeps these resonances in a system of a few hundred unknowns,
+and reduced models of separate elements can be joined through their port
+modes. Each element is then solved only once, however often it repeats.</p>
+<p>This example compares the resonances of a two-cavity module, computed four
+ways:</p>
+<ol class="arabic simple">
+<li><p>the eigenmode solver on the whole module;</p></li>
+<li><p>a reduced model of the whole module;</p></li>
+<li><p>the two cavities solved separately, as one element solved once, and joined;</p></li>
+<li><p>with the pipe ends terminated, from the joined model and from the eigenmode
+solver with open (PML) ends, for the loaded quality factors.</p></li>
+</ol>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">cavsim2d</span><span class="w"> </span><span class="kn">import</span> <span class="n">Assembly</span><span class="p">,</span> <span class="n">EllipticalCavity</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">cavsim2d.utils.style</span><span class="w"> </span><span class="kn">import</span> <span class="n">apply_style</span>
+
+<span class="n">apply_style</span><span class="p">()</span>
+<span class="n">pd</span><span class="o">.</span><span class="n">set_option</span><span class="p">(</span><span class="s1">'display.max_columns'</span><span class="p">,</span> <span class="mi">20</span><span class="p">)</span>
+<span class="n">pd</span><span class="o">.</span><span class="n">set_option</span><span class="p">(</span><span class="s1">'display.width'</span><span class="p">,</span> <span class="mi">180</span><span class="p">)</span>
+<span class="n">workspace</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">()</span>
+<span class="n">TESLA_MID</span> <span class="o">=</span> <span class="p">[</span><span class="mi">42</span><span class="p">,</span> <span class="mi">42</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">19</span><span class="p">,</span> <span class="mi">35</span><span class="p">,</span> <span class="mf">57.652</span><span class="p">,</span> <span class="mf">103.3536</span><span class="p">]</span>     <span class="c1"># A, B, a, b, Ri, L, Req [mm]</span>
+<span class="n">MESH</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'h'</span><span class="p">:</span> <span class="mi">10</span><span class="p">,</span> <span class="s1">'p'</span><span class="p">:</span> <span class="mi">3</span><span class="p">}</span>
+<span class="n">BAND</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1000</span><span class="p">,</span> <span class="mi">3000</span><span class="p">)</span>                                     <span class="c1"># MHz</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">module</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Two TESLA mid-cells, each with 30 mm of pipe on either side."""</span>
+    <span class="n">cells</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">label</span> <span class="ow">in</span> <span class="p">(</span><span class="s1">'cavity_a'</span><span class="p">,</span> <span class="s1">'cavity_b'</span><span class="p">):</span>
+        <span class="n">cell</span> <span class="o">=</span> <span class="n">EllipticalCavity</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">TESLA_MID</span><span class="p">,</span> <span class="n">TESLA_MID</span><span class="p">,</span> <span class="n">TESLA_MID</span><span class="p">,</span> <span class="n">beampipe</span><span class="o">=</span><span class="s1">'both'</span><span class="p">,</span>
+                                <span class="n">name</span><span class="o">=</span><span class="n">label</span><span class="p">)</span>
+        <span class="n">cell</span><span class="o">.</span><span class="n">beampipe_length</span> <span class="o">=</span> <span class="mf">0.03</span>                     <span class="c1"># [m]</span>
+        <span class="n">cells</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">cell</span><span class="p">)</span>
+    <span class="n">mod</span> <span class="o">=</span> <span class="n">Assembly</span><span class="p">(</span><span class="n">cells</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">)</span>
+    <span class="n">mod</span><span class="o">.</span><span class="n">set_workspace</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">workspace</span><span class="p">,</span> <span class="n">name</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">mod</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">rq_column</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">m</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The R/Q column of order *m*: the linac R/Q for the monopole, the transverse</span>
+<span class="sd">    R/Q_t otherwise."""</span>
+    <span class="n">stem</span> <span class="o">=</span> <span class="s1">'R/Q ['</span> <span class="k">if</span> <span class="n">m</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s1">'R/Q_t'</span>
+    <span class="k">return</span> <span class="nb">next</span><span class="p">(</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">df</span><span class="o">.</span><span class="n">columns</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">stem</span><span class="p">))</span>
+</code></pre></div>
+</div>
+</div>
+</div>
+<h2 id="the-module">1. The module<a class="headerlink" href="#the-module" title="Link to this heading">¶</a></h2>
+<p>Two identical TESLA mid-cells, each with 30 mm of beam pipe on either side,
+joined into one <code class="docutils literal notranslate"><span class="pre">Assembly</span></code>. The 60 mm drift between them couples the two
+cavities. Every mode of a single cell therefore splits into a pair: one with
+the cavities in phase and one in antiphase.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">mod</span> <span class="o">=</span> <span class="n">module</span><span class="p">(</span><span class="s1">'module'</span><span class="p">)</span>
+<span class="n">mod</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="s1">'geometry'</span><span class="p">);</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<img alt="../../_images/6665a22191b0fa6c17a93cee3dfa4f574d78510be101a75f5d5b06130bfb089c.png" src="../../_images/6665a22191b0fa6c17a93cee3dfa4f574d78510be101a75f5d5b06130bfb089c.png" />
+</div>
+</div>
+<h2 id="the-eigenmode-solver">2. The eigenmode solver<a class="headerlink" href="#the-eigenmode-solver" title="Link to this heading">¶</a></h2>
+<p>The monopole and the dipole of the whole module, with magnetic walls at the
+pipe ends.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">t0</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+<span class="n">mod</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">run</span><span class="p">({</span><span class="s1">'n_modes'</span><span class="p">:</span> <span class="mi">10</span><span class="p">,</span> <span class="s1">'polarisation'</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="s1">'boundary_conditions'</span><span class="p">:</span> <span class="s1">'mm'</span><span class="p">,</span>
+                   <span class="s1">'mesh_config'</span><span class="p">:</span> <span class="n">MESH</span><span class="p">})</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'eigenmode solver: </span><span class="si">{</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">t0</span><span class="si">:</span><span class="s1">.0f</span><span class="si">}</span><span class="s1"> s'</span><span class="p">)</span>
+<span class="n">modes</span> <span class="o">=</span> <span class="n">mod</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">qois_df</span>
+<span class="n">eig</span> <span class="o">=</span> <span class="p">{}</span>
+<span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="n">modes</span><span class="p">[</span><span class="n">modes</span><span class="p">[</span><span class="s1">'m'</span><span class="p">]</span> <span class="o">==</span> <span class="n">m</span><span class="p">]</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s1">'freq [MHz]'</span><span class="p">)</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="p">[(</span><span class="n">df</span><span class="p">[</span><span class="s1">'freq [MHz]'</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">BAND</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'freq [MHz]'</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">BAND</span><span class="p">[</span><span class="mi">1</span><span class="p">])]</span>
+    <span class="n">eig</span><span class="p">[</span><span class="n">m</span><span class="p">]</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="s1">'f [MHz]'</span><span class="p">:</span> <span class="n">df</span><span class="p">[</span><span class="s1">'freq [MHz]'</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(),</span>
+                           <span class="n">rq_column</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">m</span><span class="p">):</span> <span class="n">df</span><span class="p">[</span><span class="n">rq_column</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">m</span><span class="p">)]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()})</span>
+<span class="n">eig</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>eigenmode solver: 4 s
+</code></pre></div>
+</div>
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>f [MHz]</th>
+      <th>R/Q [Ohm]</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>1287.176344</td>
+      <td>1.199808e+02</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>1287.439972</td>
+      <td>1.274317e+02</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>2415.354604</td>
+      <td>7.649701e+01</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>2417.715363</td>
+      <td>6.989663e+00</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>2500.914628</td>
+      <td>5.225789e-21</td>
+    </tr>
+    <tr>
+      <th>5</th>
+      <td>2500.922999</td>
+      <td>3.670949e-21</td>
+    </tr>
+    <tr>
+      <th>6</th>
+      <td>2713.627502</td>
+      <td>6.059618e-01</td>
+    </tr>
+    <tr>
+      <th>7</th>
+      <td>2718.422780</td>
+      <td>6.095178e-01</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">eig</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>f [MHz]</th>
+      <th>R/Q_t [Ohm/m^(2(m-1))]</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>1717.148238</td>
+      <td>23.190344</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>1726.884616</td>
+      <td>0.125371</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>1841.343341</td>
+      <td>2.859644</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>1847.716734</td>
+      <td>46.776905</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>2488.254597</td>
+      <td>7.205938</td>
+    </tr>
+    <tr>
+      <th>5</th>
+      <td>2518.932922</td>
+      <td>6.181404</td>
+    </tr>
+    <tr>
+      <th>6</th>
+      <td>2553.141598</td>
+      <td>0.007626</td>
+    </tr>
+    <tr>
+      <th>7</th>
+      <td>2696.232143</td>
+      <td>18.071519</td>
+    </tr>
+    <tr>
+      <th>8</th>
+      <td>2952.459481</td>
+      <td>5.295567</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<h2 id="a-reduced-model-of-the-whole-module">3. A reduced model of the whole module<a class="headerlink" href="#a-reduced-model-of-the-whole-module" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">cav.fds.run</span></code> assembles the full-order model and sweeps it. <code class="docutils literal notranslate"><span class="pre">reduce</span></code> builds
+the reduced model from solutions at 14 frequencies of the band, 1 GHz to 3 GHz.
+Its resonances come from <code class="docutils literal notranslate"><span class="pre">cav.fds.eigenmodes(source='rom')</span></code>, with the R/Q of
+each mode computed in the eigenmode solver’s conventions: the linac R/Q for the
+monopole, and the transverse R/Q_t for the dipole.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">glued</span> <span class="o">=</span> <span class="n">module</span><span class="p">(</span><span class="s1">'module_fd'</span><span class="p">)</span>
+<span class="n">t0</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+<span class="n">glued</span><span class="o">.</span><span class="n">fds</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">frequencies</span><span class="o">=</span><span class="p">[</span><span class="o">*</span><span class="n">BAND</span><span class="p">,</span> <span class="mi">41</span><span class="p">],</span> <span class="n">polarisation</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">mesh_config</span><span class="o">=</span><span class="n">MESH</span><span class="p">,</span>
+              <span class="n">reduce</span><span class="o">=</span><span class="p">{</span><span class="s1">'tol'</span><span class="p">:</span> <span class="mf">1e-9</span><span class="p">,</span> <span class="s1">'n_snapshots'</span><span class="p">:</span> <span class="mi">14</span><span class="p">},</span> <span class="n">progress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'full-order sweep and reduction: </span><span class="si">{</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">t0</span><span class="si">:</span><span class="s1">.0f</span><span class="si">}</span><span class="s1"> s'</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">glued</span><span class="o">.</span><span class="n">fds</span><span class="o">.</span><span class="n">rom_of</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">glued</span><span class="o">.</span><span class="n">fds</span><span class="o">.</span><span class="n">rom_of</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+<span class="n">rom</span> <span class="o">=</span> <span class="p">{</span><span class="n">m</span><span class="p">:</span> <span class="n">glued</span><span class="o">.</span><span class="n">fds</span><span class="o">.</span><span class="n">eigenmodes</span><span class="p">(</span><span class="n">source</span><span class="o">=</span><span class="s1">'rom'</span><span class="p">,</span> <span class="n">polarisation</span><span class="o">=</span><span class="n">m</span><span class="p">,</span> <span class="n">fmin</span><span class="o">=</span><span class="n">BAND</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">fmax</span><span class="o">=</span><span class="n">BAND</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+       <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)}</span>
+<span class="n">rom</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>full-order sweep and reduction: 56 s
+ReducedModel('module_fd (ROM)', m=0, rank 80, band 1006.3-2993.7 MHz, 12 port modes)
+ReducedModel('module_fd (ROM)', m=1, rank 78, band 1006.3-2993.7 MHz, 12 port modes)
+</code></pre></div>
+</div>
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>mode</th>
+      <th>f [MHz]</th>
+      <th>R/Q [Ohm]</th>
+      <th>source</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>1</td>
+      <td>1287.176344</td>
+      <td>1.199808e+02</td>
+      <td>rom</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>2</td>
+      <td>1287.439972</td>
+      <td>1.274317e+02</td>
+      <td>rom</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>3</td>
+      <td>2415.354604</td>
+      <td>7.649702e+01</td>
+      <td>rom</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>4</td>
+      <td>2417.715363</td>
+      <td>6.989665e+00</td>
+      <td>rom</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>5</td>
+      <td>2500.914628</td>
+      <td>6.857471e-26</td>
+      <td>rom</td>
+    </tr>
+    <tr>
+      <th>5</th>
+      <td>6</td>
+      <td>2500.922999</td>
+      <td>1.175285e-26</td>
+      <td>rom</td>
+    </tr>
+    <tr>
+      <th>6</th>
+      <td>7</td>
+      <td>2713.627502</td>
+      <td>6.059619e-01</td>
+      <td>rom</td>
+    </tr>
+    <tr>
+      <th>7</th>
+      <td>8</td>
+      <td>2718.422780</td>
+      <td>6.095179e-01</td>
+      <td>rom</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<h2 id="the-two-cavities-solved-apart-and-joined">4. The two cavities solved apart and joined<a class="headerlink" href="#the-two-cavities-solved-apart-and-joined" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">strategy='coupled'</span></code> meshes and solves every element of the <code class="docutils literal notranslate"><span class="pre">Assembly</span></code> by
+itself. Elements with the same geometry are solved once. Each element is then
+reduced, and <code class="docutils literal notranslate"><span class="pre">concatenate</span></code> joins the element models through the pipe modes at
+the cut between them.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">joined</span> <span class="o">=</span> <span class="n">module</span><span class="p">(</span><span class="s1">'module_joined'</span><span class="p">)</span>
+<span class="n">t0</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+<span class="n">joined</span><span class="o">.</span><span class="n">fds</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">frequencies</span><span class="o">=</span><span class="p">[</span><span class="o">*</span><span class="n">BAND</span><span class="p">,</span> <span class="mi">41</span><span class="p">],</span> <span class="n">polarisation</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">mesh_config</span><span class="o">=</span><span class="n">MESH</span><span class="p">,</span>
+               <span class="n">strategy</span><span class="o">=</span><span class="s1">'coupled'</span><span class="p">,</span> <span class="n">reduce</span><span class="o">=</span><span class="p">{</span><span class="s1">'tol'</span><span class="p">:</span> <span class="mf">1e-9</span><span class="p">,</span> <span class="s1">'n_snapshots'</span><span class="p">:</span> <span class="mi">14</span><span class="p">},</span> <span class="n">progress</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'element sweeps, reduction and joining: </span><span class="si">{</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">t0</span><span class="si">:</span><span class="s1">.0f</span><span class="si">}</span><span class="s1"> s'</span><span class="p">)</span>
+<span class="n">elements</span> <span class="o">=</span> <span class="n">joined</span><span class="o">.</span><span class="n">fds</span><span class="o">.</span><span class="n">fom_of</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">elements</span><span class="p">)</span><span class="si">}</span><span class="s1"> elements, the same model for both: </span><span class="si">{</span><span class="n">elements</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="ow">is</span><span class="w"> </span><span class="n">elements</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">joined</span><span class="o">.</span><span class="n">fds</span><span class="o">.</span><span class="n">concat_of</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+<span class="n">concat</span> <span class="o">=</span> <span class="p">{</span><span class="n">m</span><span class="p">:</span> <span class="n">joined</span><span class="o">.</span><span class="n">fds</span><span class="o">.</span><span class="n">eigenmodes</span><span class="p">(</span><span class="n">source</span><span class="o">=</span><span class="s1">'concat'</span><span class="p">,</span> <span class="n">polarisation</span><span class="o">=</span><span class="n">m</span><span class="p">,</span> <span class="n">fmin</span><span class="o">=</span><span class="n">BAND</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+                                   <span class="n">fmax</span><span class="o">=</span><span class="n">BAND</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)}</span>
+<span class="n">concat</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>element sweeps, reduction and joining: 53 s
+2 elements, the same model for both: True
+ConcatenatedSystem(2 segments, m=0, rank 142, 6 joined port modes, band 1000.0-3000.0 MHz)
+</code></pre></div>
+</div>
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>mode</th>
+      <th>f [MHz]</th>
+      <th>R/Q [Ohm]</th>
+      <th>source</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>1</td>
+      <td>1287.176348</td>
+      <td>1.199807e+02</td>
+      <td>concat</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>2</td>
+      <td>1287.439976</td>
+      <td>1.274317e+02</td>
+      <td>concat</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>3</td>
+      <td>2415.354595</td>
+      <td>7.649698e+01</td>
+      <td>concat</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>4</td>
+      <td>2417.715354</td>
+      <td>6.989679e+00</td>
+      <td>concat</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>5</td>
+      <td>2500.914617</td>
+      <td>3.021264e-26</td>
+      <td>concat</td>
+    </tr>
+    <tr>
+      <th>5</th>
+      <td>6</td>
+      <td>2500.922988</td>
+      <td>4.774049e-26</td>
+      <td>concat</td>
+    </tr>
+    <tr>
+      <th>6</th>
+      <td>7</td>
+      <td>2713.627514</td>
+      <td>6.059705e-01</td>
+      <td>concat</td>
+    </tr>
+    <tr>
+      <th>7</th>
+      <td>8</td>
+      <td>2718.422792</td>
+      <td>6.095319e-01</td>
+      <td>concat</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<h2 id="comparison">5. Comparison<a class="headerlink" href="#comparison" title="Link to this heading">¶</a></h2>
+<p>Frequencies and R/Q from the three, side by side, and the largest relative
+difference of each from the eigenmode solver.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">side_by_side</span><span class="p">(</span><span class="n">m</span><span class="p">):</span>
+    <span class="n">ref</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">c</span> <span class="o">=</span> <span class="n">eig</span><span class="p">[</span><span class="n">m</span><span class="p">],</span> <span class="n">rom</span><span class="p">[</span><span class="n">m</span><span class="p">],</span> <span class="n">concat</span><span class="p">[</span><span class="n">m</span><span class="p">]</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">ref</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">r</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">c</span><span class="p">))</span>
+    <span class="n">col_e</span><span class="p">,</span> <span class="n">col_r</span> <span class="o">=</span> <span class="n">rq_column</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">m</span><span class="p">),</span> <span class="n">rq_column</span><span class="p">(</span><span class="n">r</span><span class="p">,</span> <span class="n">m</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
+        <span class="s1">'eigenmode f [MHz]'</span><span class="p">:</span> <span class="n">ref</span><span class="p">[</span><span class="s1">'f [MHz]'</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[:</span><span class="n">n</span><span class="p">],</span>
+        <span class="s1">'ROM f [MHz]'</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s1">'f [MHz]'</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[:</span><span class="n">n</span><span class="p">],</span>
+        <span class="s1">'joined f [MHz]'</span><span class="p">:</span> <span class="n">c</span><span class="p">[</span><span class="s1">'f [MHz]'</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[:</span><span class="n">n</span><span class="p">],</span>
+        <span class="sa">f</span><span class="s1">'eigenmode </span><span class="si">{</span><span class="n">col_e</span><span class="si">}</span><span class="s1">'</span><span class="p">:</span> <span class="n">ref</span><span class="p">[</span><span class="n">col_e</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[:</span><span class="n">n</span><span class="p">],</span>
+        <span class="sa">f</span><span class="s1">'ROM </span><span class="si">{</span><span class="n">col_r</span><span class="si">}</span><span class="s1">'</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="n">col_r</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[:</span><span class="n">n</span><span class="p">],</span>
+        <span class="sa">f</span><span class="s1">'joined </span><span class="si">{</span><span class="n">col_r</span><span class="si">}</span><span class="s1">'</span><span class="p">:</span> <span class="n">c</span><span class="p">[</span><span class="n">col_r</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()[:</span><span class="n">n</span><span class="p">],</span>
+    <span class="p">})</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">worst</span><span class="p">(</span><span class="n">table</span><span class="p">):</span>
+    <span class="n">f</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">like</span><span class="o">=</span><span class="s1">'f [MHz]'</span><span class="p">)</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
+    <span class="n">rq</span> <span class="o">=</span> <span class="n">table</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">like</span><span class="o">=</span><span class="s1">'R/Q'</span><span class="p">)</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
+    <span class="n">big</span> <span class="o">=</span> <span class="n">rq</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">1e-3</span> <span class="o">*</span> <span class="n">rq</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>          <span class="c1"># TE modes have R/Q ~ 0</span>
+    <span class="n">rel</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">a</span> <span class="o">-</span> <span class="n">b</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">b</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s1">'f, ROM'</span><span class="p">:</span> <span class="n">rel</span><span class="p">(</span><span class="n">f</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">f</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]),</span> <span class="s1">'f, joined'</span><span class="p">:</span> <span class="n">rel</span><span class="p">(</span><span class="n">f</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">],</span> <span class="n">f</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]),</span>
+            <span class="s1">'R/Q, ROM'</span><span class="p">:</span> <span class="n">rel</span><span class="p">(</span><span class="n">rq</span><span class="p">[</span><span class="n">big</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">rq</span><span class="p">[</span><span class="n">big</span><span class="p">,</span> <span class="mi">0</span><span class="p">]),</span> <span class="s1">'R/Q, joined'</span><span class="p">:</span> <span class="n">rel</span><span class="p">(</span><span class="n">rq</span><span class="p">[</span><span class="n">big</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="n">rq</span><span class="p">[</span><span class="n">big</span><span class="p">,</span> <span class="mi">0</span><span class="p">])}</span>
+
+
+<span class="n">cmp</span> <span class="o">=</span> <span class="p">{</span><span class="n">m</span><span class="p">:</span> <span class="n">side_by_side</span><span class="p">(</span><span class="n">m</span><span class="p">)</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)}</span>
+<span class="nb">print</span><span class="p">(</span><span class="s1">'counts (eigenmode, ROM, joined): monopole'</span><span class="p">,</span> <span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="p">(</span><span class="n">eig</span><span class="p">,</span> <span class="n">rom</span><span class="p">,</span> <span class="n">concat</span><span class="p">)],</span>
+      <span class="s1">' dipole'</span><span class="p">,</span> <span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="p">(</span><span class="n">eig</span><span class="p">,</span> <span class="n">rom</span><span class="p">,</span> <span class="n">concat</span><span class="p">)])</span>
+<span class="n">cmp</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>counts (eigenmode, ROM, joined): monopole [8, 8, 8]  dipole [9, 9, 9]
+</code></pre></div>
+</div>
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>eigenmode f [MHz]</th>
+      <th>ROM f [MHz]</th>
+      <th>joined f [MHz]</th>
+      <th>eigenmode R/Q [Ohm]</th>
+      <th>ROM R/Q [Ohm]</th>
+      <th>joined R/Q [Ohm]</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>1287.176344</td>
+      <td>1287.176344</td>
+      <td>1287.176348</td>
+      <td>1.199808e+02</td>
+      <td>1.199808e+02</td>
+      <td>1.199807e+02</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>1287.439972</td>
+      <td>1287.439972</td>
+      <td>1287.439976</td>
+      <td>1.274317e+02</td>
+      <td>1.274317e+02</td>
+      <td>1.274317e+02</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>2415.354604</td>
+      <td>2415.354604</td>
+      <td>2415.354595</td>
+      <td>7.649701e+01</td>
+      <td>7.649702e+01</td>
+      <td>7.649698e+01</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>2417.715363</td>
+      <td>2417.715363</td>
+      <td>2417.715354</td>
+      <td>6.989663e+00</td>
+      <td>6.989665e+00</td>
+      <td>6.989679e+00</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>2500.914628</td>
+      <td>2500.914628</td>
+      <td>2500.914617</td>
+      <td>5.225789e-21</td>
+      <td>6.857471e-26</td>
+      <td>3.021264e-26</td>
+    </tr>
+    <tr>
+      <th>5</th>
+      <td>2500.922999</td>
+      <td>2500.922999</td>
+      <td>2500.922988</td>
+      <td>3.670949e-21</td>
+      <td>1.175285e-26</td>
+      <td>4.774049e-26</td>
+    </tr>
+    <tr>
+      <th>6</th>
+      <td>2713.627502</td>
+      <td>2713.627502</td>
+      <td>2713.627514</td>
+      <td>6.059618e-01</td>
+      <td>6.059619e-01</td>
+      <td>6.059705e-01</td>
+    </tr>
+    <tr>
+      <th>7</th>
+      <td>2718.422780</td>
+      <td>2718.422780</td>
+      <td>2718.422792</td>
+      <td>6.095178e-01</td>
+      <td>6.095179e-01</td>
+      <td>6.095319e-01</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">cmp</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>eigenmode f [MHz]</th>
+      <th>ROM f [MHz]</th>
+      <th>joined f [MHz]</th>
+      <th>eigenmode R/Q_t [Ohm/m^(2(m-1))]</th>
+      <th>ROM R/Q_t [Ohm/m^0]</th>
+      <th>joined R/Q_t [Ohm/m^0]</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>1717.148238</td>
+      <td>1717.148238</td>
+      <td>1717.148097</td>
+      <td>23.190344</td>
+      <td>23.190326</td>
+      <td>23.190337</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>1726.884616</td>
+      <td>1726.884616</td>
+      <td>1726.884472</td>
+      <td>0.125371</td>
+      <td>0.125372</td>
+      <td>0.125374</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>1841.343341</td>
+      <td>1841.343341</td>
+      <td>1841.343276</td>
+      <td>2.859644</td>
+      <td>2.859604</td>
+      <td>2.859590</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>1847.716734</td>
+      <td>1847.716734</td>
+      <td>1847.716687</td>
+      <td>46.776905</td>
+      <td>46.776949</td>
+      <td>46.776975</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>2488.254597</td>
+      <td>2488.254597</td>
+      <td>2488.254151</td>
+      <td>7.205938</td>
+      <td>7.205939</td>
+      <td>7.205937</td>
+    </tr>
+    <tr>
+      <th>5</th>
+      <td>2518.932922</td>
+      <td>2518.932922</td>
+      <td>2518.932311</td>
+      <td>6.181404</td>
+      <td>6.181368</td>
+      <td>6.181363</td>
+    </tr>
+    <tr>
+      <th>6</th>
+      <td>2553.141598</td>
+      <td>2553.141598</td>
+      <td>2553.141279</td>
+      <td>0.007626</td>
+      <td>0.007627</td>
+      <td>0.007629</td>
+    </tr>
+    <tr>
+      <th>7</th>
+      <td>2696.232143</td>
+      <td>2696.232143</td>
+      <td>2696.232040</td>
+      <td>18.071519</td>
+      <td>18.071551</td>
+      <td>18.071661</td>
+    </tr>
+    <tr>
+      <th>8</th>
+      <td>2952.459481</td>
+      <td>2952.459481</td>
+      <td>2952.459404</td>
+      <td>5.295567</td>
+      <td>5.295561</td>
+      <td>5.295597</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({(</span><span class="s1">'monopole'</span> <span class="k">if</span> <span class="n">m</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s1">'dipole'</span><span class="p">):</span> <span class="n">worst</span><span class="p">(</span><span class="n">cmp</span><span class="p">[</span><span class="n">m</span><span class="p">])</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)})</span><span class="o">.</span><span class="n">map</span><span class="p">(</span>
+    <span class="k">lambda</span> <span class="n">v</span><span class="p">:</span> <span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">v</span><span class="si">:</span><span class="s1">.1e</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>monopole</th>
+      <th>dipole</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>f, ROM</th>
+      <td>2.5e-12</td>
+      <td>7.6e-13</td>
+    </tr>
+    <tr>
+      <th>f, joined</th>
+      <td>4.7e-09</td>
+      <td>2.4e-07</td>
+    </tr>
+    <tr>
+      <th>R/Q, ROM</th>
+      <td>2.1e-07</td>
+      <td>1.4e-05</td>
+    </tr>
+    <tr>
+      <th>R/Q, joined</th>
+      <td>2.3e-05</td>
+      <td>2.9e-05</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<p>Every mode’s R/Q against its frequency, from the three. The large circles are the
+eigenmode solver’s modes, the squares the reduced model’s and the small diamonds
+the joined model’s. The two TE modes of the monopole near 2501 MHz have no R/Q
+and are not drawn on the log scale.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">13</span><span class="p">,</span> <span class="mf">4.5</span><span class="p">))</span>
+<span class="k">for</span> <span class="n">ax</span><span class="p">,</span> <span class="n">m</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">axes</span><span class="p">,</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">)):</span>
+    <span class="n">mod</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">plot_modes</span><span class="p">(</span><span class="s1">'R/Q'</span><span class="p">,</span> <span class="n">polarisation</span><span class="o">=</span><span class="n">m</span><span class="p">,</span> <span class="n">fmin</span><span class="o">=</span><span class="n">BAND</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">fmax</span><span class="o">=</span><span class="n">BAND</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span>
+                             <span class="n">show</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'eigenmode solver'</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mi">150</span><span class="p">)</span>
+    <span class="n">glued</span><span class="o">.</span><span class="n">fds</span><span class="o">.</span><span class="n">plot_modes</span><span class="p">(</span><span class="s1">'R/Q'</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="s1">'rom'</span><span class="p">,</span> <span class="n">polarisation</span><span class="o">=</span><span class="n">m</span><span class="p">,</span> <span class="n">fmin</span><span class="o">=</span><span class="n">BAND</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">fmax</span><span class="o">=</span><span class="n">BAND</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+                         <span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">show</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'reduced model'</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mi">60</span><span class="p">)</span>
+    <span class="n">joined</span><span class="o">.</span><span class="n">fds</span><span class="o">.</span><span class="n">plot_modes</span><span class="p">(</span><span class="s1">'R/Q'</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="s1">'concat'</span><span class="p">,</span> <span class="n">polarisation</span><span class="o">=</span><span class="n">m</span><span class="p">,</span> <span class="n">fmin</span><span class="o">=</span><span class="n">BAND</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+                          <span class="n">fmax</span><span class="o">=</span><span class="n">BAND</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">show</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'joined model'</span><span class="p">,</span>
+                          <span class="n">marker</span><span class="o">=</span><span class="s1">'D'</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mi">18</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s1">'monopole'</span> <span class="k">if</span> <span class="n">m</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s1">'dipole'</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">()</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<img alt="../../_images/a9417923bc5bfb6cf15bc0c2d74adde5a5cc1734f8cf52200b26de1651a3fa31.png" src="../../_images/a9417923bc5bfb6cf15bc0c2d74adde5a5cc1734f8cf52200b26de1651a3fa31.png" />
+</div>
+</div>
+<p>All three find the same resonances between 1 GHz and 3 GHz: 8 monopole and
+9 dipole modes, with no extra ones. Each single-cell mode appears as a pair; the
+fundamental pair at 1287.18 MHz and 1287.44 MHz is split by only 0.26 MHz,
+because the drift between the cavities is far below the 3278 MHz cutoff of the
+35 mm pipe and couples them weakly. The two monopole modes near 2500.9 MHz are
+TE modes, with an R/Q of zero.</p>
+<p>The reduced model of the module works on the eigenmode solver’s own matrices:
+its frequencies agree to a few <span class="math notranslate nohighlight">\(10^{-12}\)</span> (monopole) and <span class="math notranslate nohighlight">\(10^{-12}\)</span>
+(dipole), and its R/Q to <span class="math notranslate nohighlight">\(2\times10^{-7}\)</span> and <span class="math notranslate nohighlight">\(1.4\times10^{-5}\)</span>. The joined
+model agrees to <span class="math notranslate nohighlight">\(5\times10^{-9}\)</span> and <span class="math notranslate nohighlight">\(2\times10^{-7}\)</span> in frequency and
+<span class="math notranslate nohighlight">\(3\times10^{-5}\)</span> in R/Q. Its two elements are meshed on their own, so its mesh
+is not exactly the module’s, and differences of this size are what a slightly
+different mesh gives.</p>
+<h2 id="loaded-resonances">6. Loaded resonances<a class="headerlink" href="#loaded-resonances" title="Link to this heading">¶</a></h2>
+<p>With every pipe mode terminated in its wave impedance, the pipes behave as if
+they were infinitely long. A mode above the pipe cutoff then radiates into
+them, and its loaded quality factor <span class="math notranslate nohighlight">\(Q_L\)</span> is finite. A mode below every cutoff
+stays trapped, with <span class="math notranslate nohighlight">\(Q_L = \infty\)</span>. <code class="docutils literal notranslate"><span class="pre">loaded=True</span></code> gives these resonances of the
+joined model. The eigenmode solver gets them with absorbing (PML) pipe ends,
+<code class="docutils literal notranslate"><span class="pre">boundary_conditions='oo'</span></code>.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">pml</span> <span class="o">=</span> <span class="n">module</span><span class="p">(</span><span class="s1">'module_pml'</span><span class="p">)</span>
+<span class="n">pml</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">run</span><span class="p">({</span><span class="s1">'n_modes'</span><span class="p">:</span> <span class="mi">16</span><span class="p">,</span> <span class="s1">'polarisation'</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">],</span> <span class="s1">'boundary_conditions'</span><span class="p">:</span> <span class="s1">'oo'</span><span class="p">,</span>
+                   <span class="s1">'mesh_config'</span><span class="p">:</span> <span class="n">MESH</span><span class="p">})</span>
+<span class="n">open_modes</span> <span class="o">=</span> <span class="n">pml</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">qois_df</span>
+
+<span class="n">rows</span><span class="p">,</span> <span class="n">alone</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+    <span class="n">loaded</span> <span class="o">=</span> <span class="n">joined</span><span class="o">.</span><span class="n">fds</span><span class="o">.</span><span class="n">eigenmodes</span><span class="p">(</span><span class="n">source</span><span class="o">=</span><span class="s1">'concat'</span><span class="p">,</span> <span class="n">polarisation</span><span class="o">=</span><span class="n">m</span><span class="p">,</span> <span class="n">loaded</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                                   <span class="n">fmin</span><span class="o">=</span><span class="n">BAND</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">fmax</span><span class="o">=</span><span class="n">BAND</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+    <span class="n">ref</span> <span class="o">=</span> <span class="n">open_modes</span><span class="p">[</span><span class="n">open_modes</span><span class="p">[</span><span class="s1">'m'</span><span class="p">]</span> <span class="o">==</span> <span class="n">m</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">loaded</span><span class="o">.</span><span class="n">iterrows</span><span class="p">():</span>
+        <span class="n">j</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">ref</span><span class="p">[</span><span class="s1">'freq [MHz]'</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span> <span class="o">-</span> <span class="n">row</span><span class="p">[</span><span class="s1">'f [MHz]'</span><span class="p">])))</span>
+        <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="n">ref</span><span class="p">[</span><span class="s1">'freq [MHz]'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">/</span> <span class="n">row</span><span class="p">[</span><span class="s1">'f [MHz]'</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">0.01</span><span class="p">:</span>
+            <span class="n">alone</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">m</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s1">'f [MHz]'</span><span class="p">],</span> <span class="mi">1</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">row</span><span class="p">[</span><span class="s1">'Q_L []'</span><span class="p">],</span> <span class="mi">1</span><span class="p">)))</span>
+            <span class="k">continue</span>
+        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s1">'m'</span><span class="p">:</span> <span class="n">m</span><span class="p">,</span> <span class="s1">'joined f [MHz]'</span><span class="p">:</span> <span class="n">row</span><span class="p">[</span><span class="s1">'f [MHz]'</span><span class="p">],</span> <span class="s1">'joined Q_L'</span><span class="p">:</span> <span class="n">row</span><span class="p">[</span><span class="s1">'Q_L []'</span><span class="p">],</span>
+                     <span class="s1">'PML f [MHz]'</span><span class="p">:</span> <span class="n">ref</span><span class="p">[</span><span class="s1">'freq [MHz]'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">j</span><span class="p">],</span> <span class="s1">'PML Q'</span><span class="p">:</span> <span class="n">ref</span><span class="p">[</span><span class="s1">'Q_eig []'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">j</span><span class="p">]})</span>
+<span class="nb">print</span><span class="p">(</span><span class="s1">'loaded resonances of the joined model without a PML mode within 1 % (m, f, Q_L):'</span><span class="p">,</span> <span class="n">alone</span><span class="p">)</span>
+<span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">rows</span><span class="p">)</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>loaded resonances of the joined model without a PML mode within 1 % (m, f, Q_L): []
+</code></pre></div>
+</div>
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>m</th>
+      <th>joined f [MHz]</th>
+      <th>joined Q_L</th>
+      <th>PML f [MHz]</th>
+      <th>PML Q</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>0</td>
+      <td>1287.044492</td>
+      <td>inf</td>
+      <td>1287.044506</td>
+      <td>4.597402e+09</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>0</td>
+      <td>1287.308023</td>
+      <td>inf</td>
+      <td>1287.308037</td>
+      <td>4.595420e+09</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>0</td>
+      <td>2414.194144</td>
+      <td>inf</td>
+      <td>2414.194234</td>
+      <td>5.504828e+07</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>0</td>
+      <td>2416.529863</td>
+      <td>inf</td>
+      <td>2416.529955</td>
+      <td>5.511639e+07</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>0</td>
+      <td>2500.918803</td>
+      <td>inf</td>
+      <td>2500.918774</td>
+      <td>2.220329e+12</td>
+    </tr>
+    <tr>
+      <th>5</th>
+      <td>0</td>
+      <td>2500.927174</td>
+      <td>inf</td>
+      <td>2500.927145</td>
+      <td>2.221164e+12</td>
+    </tr>
+    <tr>
+      <th>6</th>
+      <td>0</td>
+      <td>2711.179567</td>
+      <td>inf</td>
+      <td>2711.179799</td>
+      <td>1.958969e+06</td>
+    </tr>
+    <tr>
+      <th>7</th>
+      <td>0</td>
+      <td>2715.963013</td>
+      <td>inf</td>
+      <td>2715.963228</td>
+      <td>1.879641e+06</td>
+    </tr>
+    <tr>
+      <th>8</th>
+      <td>1</td>
+      <td>1722.138686</td>
+      <td>inf</td>
+      <td>1722.138420</td>
+      <td>5.558731e+05</td>
+    </tr>
+    <tr>
+      <th>9</th>
+      <td>1</td>
+      <td>1732.508579</td>
+      <td>inf</td>
+      <td>1732.508330</td>
+      <td>4.698368e+05</td>
+    </tr>
+    <tr>
+      <th>10</th>
+      <td>1</td>
+      <td>1844.403260</td>
+      <td>inf</td>
+      <td>1844.403917</td>
+      <td>5.551208e+05</td>
+    </tr>
+    <tr>
+      <th>11</th>
+      <td>1</td>
+      <td>1850.180466</td>
+      <td>inf</td>
+      <td>1850.181052</td>
+      <td>6.753631e+05</td>
+    </tr>
+    <tr>
+      <th>12</th>
+      <td>1</td>
+      <td>2499.399679</td>
+      <td>inf</td>
+      <td>2501.135153</td>
+      <td>2.256091e+02</td>
+    </tr>
+    <tr>
+      <th>13</th>
+      <td>1</td>
+      <td>2522.814233</td>
+      <td>40.947545</td>
+      <td>2528.244773</td>
+      <td>5.175497e+01</td>
+    </tr>
+    <tr>
+      <th>14</th>
+      <td>1</td>
+      <td>2547.637219</td>
+      <td>44.807435</td>
+      <td>2550.396411</td>
+      <td>6.274981e+01</td>
+    </tr>
+    <tr>
+      <th>15</th>
+      <td>1</td>
+      <td>2696.213643</td>
+      <td>2910.225739</td>
+      <td>2696.202308</td>
+      <td>2.944634e+03</td>
+    </tr>
+    <tr>
+      <th>16</th>
+      <td>1</td>
+      <td>2999.406174</td>
+      <td>41.748395</td>
+      <td>3000.225674</td>
+      <td>4.062179e+01</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">ax</span> <span class="o">=</span> <span class="n">pml</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">plot_modes</span><span class="p">(</span><span class="s1">'Q'</span><span class="p">,</span> <span class="n">polarisation</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">show</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'eigenmode solver, PML'</span><span class="p">,</span>
+                              <span class="n">s</span><span class="o">=</span><span class="mi">150</span><span class="p">)</span>
+<span class="n">joined</span><span class="o">.</span><span class="n">fds</span><span class="o">.</span><span class="n">plot_modes</span><span class="p">(</span><span class="s1">'Q'</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="s1">'concat'</span><span class="p">,</span> <span class="n">polarisation</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">fmin</span><span class="o">=</span><span class="n">BAND</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">fmax</span><span class="o">=</span><span class="n">BAND</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+                      <span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">show</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'joined model, terminated pipes'</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mi">50</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="mi">2510</span><span class="p">,</span> <span class="n">ls</span><span class="o">=</span><span class="s1">':'</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'k'</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.1</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="mi">2520</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="s1">'TE$_</span><span class="si">{11}</span><span class="s1">$ cutoff'</span><span class="p">,</span> <span class="n">transform</span><span class="o">=</span><span class="n">ax</span><span class="o">.</span><span class="n">get_xaxis_transform</span><span class="p">(),</span> <span class="n">rotation</span><span class="o">=</span><span class="mi">90</span><span class="p">,</span>
+        <span class="n">va</span><span class="o">=</span><span class="s1">'center'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="o">*</span><span class="n">BAND</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s1">'dipole: loaded Q'</span><span class="p">)</span>
+<span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</code></pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<img alt="../../_images/ea135dbe0ea50fc2d59a17a32793778592ffe96eb5d51474703f61fdbba17134.png" src="../../_images/ea135dbe0ea50fc2d59a17a32793778592ffe96eb5d51474703f61fdbba17134.png" />
+</div>
+</div>
+<p>Below every pipe cutoff a mode cannot radiate. The joined model gives these
+modes <span class="math notranslate nohighlight">\(Q_L = \infty\)</span>, and their frequencies agree with the PML solution to
+better than <span class="math notranslate nohighlight">\(4\times10^{-7}\)</span> (1287.044492 against 1287.044506 MHz for the
+fundamental). The PML’s Q of <span class="math notranslate nohighlight">\(10^5\)</span> to <span class="math notranslate nohighlight">\(10^{12}\)</span> for them is finite only because
+the absorbing layer takes up a little of the decaying pipe field. The same holds
+for the dipole mode at 2499.4 MHz, 10 MHz below the <span class="math notranslate nohighlight">\(\mathrm{TE}_{11}\)</span> cutoff
+of the 35 mm pipe (2510 MHz): the pipe field decays slowly so close to the
+cutoff, and the PML gives it a Q of only 226.</p>
+<p>Above the cutoff the dipole modes radiate into the pipes. At 2696.2 MHz both
+methods give a Q of about 2900 (2910 against 2945, 1.2 % apart), and at 3000 MHz
+41.7 against 40.6 (2.7 %). The two modes just above the cutoff, at 2522.8 MHz
+and 2547.6 MHz, differ more: Q of 41 and 45 against 52 and 63. Close to a cutoff
+both methods are presumably at their least accurate. The terminated ports use
+the wave impedance at the real part of the frequency, and it changes fastest
+there. The PML has to absorb a field that hardly decays along the pipe.</p>
+<h2 id="summary">Summary<a class="headerlink" href="#summary" title="Link to this heading">¶</a></h2>
+<p>On the same mesh, the resonances of the reduced model are those of the eigenmode
+solver: frequencies to a few <span class="math notranslate nohighlight">\(10^{-12}\)</span>, R/Q to <span class="math notranslate nohighlight">\(1.4\times10^{-5}\)</span>. Joining two separately
+reduced cavities, solved once, reproduces them to <span class="math notranslate nohighlight">\(2\times10^{-7}\)</span> in frequency
+and <span class="math notranslate nohighlight">\(3\times10^{-5}\)</span> in R/Q, without extra resonances. The reduced and joined
+models of the module are built in about a minute each, both orders together,
+and are then evaluated at any frequency of their band without the mesh.</p>
+<p>With the pipe ends terminated, the same joined model gives the loaded
+resonances: trapped modes exactly lossless, and the loaded Q of radiating
+modes within 1 % to 3 % of the PML eigenmode solver away from the pipe cutoff.</p>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  
+  
+  <div class="md-footer-meta md-typeset">
+    
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-footer-copyright__highlight">
+        &#169; Copyright 2024, Sosoho-Abasi Udongwo.
+        
+    </div>
+  
+    Created using
+    <a href="https://www.sphinx-doc.org/" target="_blank" rel="noopener">Sphinx</a>
+    9.2.0.
+     and
+    <a href="https://github.com/jbms/sphinx-immaterial/" target="_blank" rel="noopener">Sphinx-Immaterial</a>
+  
+</div>
+      
+    </div>
+    
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    <script id="__config" type="application/json">{"base": "../..", "features": ["navigation.sections", "navigation.top", "search.share", "toc.follow", "content.code.copy"], "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}}</script>
+    
+      
+        <script src="../../_static/sphinx_immaterial_theme.ce3f826234c1e494c.min.js?v=6917d573"></script>
+        <script>window.MathJax = {"options": {"processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+        <script id="MathJax-script" src="../../_static/mathjax/tex-mml-chtml.js"></script>
+    
+  </body>
+</html>

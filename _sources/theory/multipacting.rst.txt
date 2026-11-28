@@ -87,5 +87,5 @@ peak surface field :math:`E_{\mathrm{pk}}` are:
 
 The method is benchmarked against MultiPac on the TESLA cavity
 :cite:p:`Udongwo2024,Zhu2003`. See the :doc:`user guide <../multipacting>` for the
-``cav.multipacting`` interface and the worked
-:doc:`example <../examples/multipacting/tesla>`.
+``cav.multipacting`` interface and the
+:doc:`tutorial <../tutorials/08_multipacting>`.

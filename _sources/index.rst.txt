@@ -1,79 +1,78 @@
-.. cavsim2d documentation master file, created by
-   sphinx-quickstart on Tue Aug 13 17:37:59 2024.
-   You can adapt this file completely to your liking, but it should at least
-   contain the root `toctree` directive.
+cavsim2d
+========
 
-cavsim2d documentation!
-=======================
+cavsim2d designs and analyses axisymmetric RF cavities, such as the elliptical
+superconducting cavities of particle accelerators, in Python. Describe a cavity by a
+handful of dimensions, and cavsim2d finds its resonant modes and their figures of
+merit, tunes it to a frequency, computes the wake a passing bunch leaves, checks it
+for multipacting, optimises its shape, and quantifies how manufacturing tolerances
+spread the results.
 
-.. toctree::
-   :maxdepth: 2
-   :caption: Contents:
+Where to start
+--------------
+
+- New to cavsim2d? :doc:`installation`, then the :doc:`quickstart`, then the
+  :doc:`tutorials <tutorials/index>` in order.
+- Looking for how to do one thing? The user guide has a page for each analysis, each
+  ending with how-to guides for specific tasks.
+- Need a setting or a function? The :doc:`configuration` reference lists every
+  setting, and the :doc:`api` every class and method. The :doc:`glossary` defines the
+  terms.
 
 .. toctree::
    :maxdepth: 1
-   :titlesonly:
-   :caption: Quickstart
+   :caption: Getting started
 
    introduction
-   theory
    installation
    quickstart
 
 .. toctree::
+   :maxdepth: 2
+   :caption: Tutorials
+
+   tutorials/index
+
+.. toctree::
    :maxdepth: 1
-   :titlesonly:
-   :caption: Concepts & reference
+   :caption: User guide
 
    concepts
    geometry
-   configuration
+   beamlines
+   eigenmode
+   tuning
+   wakefield
+   frequency_domain
+   multipacting
+   optimisation
+   uq
    extending
 
 .. toctree::
    :maxdepth: 1
-   :titlesonly:
-   :caption: Analysis Modules
+   :caption: Background
 
-   eigenmode
-   tuning
-   wakefield
-   multipacting
-   optimisation
-   uq
+   background/index
+   theory
 
 .. toctree::
    :maxdepth: 1
-   :titlesonly:
-   :caption: Examples
+   :caption: Validation
 
-   examples/eigenmode/index
-   examples/convergence/index
-   examples/studies/index
-   examples/wakefield/index
-   examples/tuning/index
-   examples/multipacting/index
-   examples/optimisation/index
-   examples/beamline/index
-   examples/custom_geometry/index
-   examples/advanced/index
+   validation/index
 
 .. toctree::
-   :maxdepth: 2
-   :titlesonly:
-   :caption: API Reference
+   :maxdepth: 1
+   :caption: Reference
 
+   configuration
    api
-
-.. toctree::
-   :maxdepth: 1
-   :titlesonly:
-   :caption: References
-
+   glossary
    references
 
-Indices and tables
-==================
+Indices
+-------
 
 * :ref:`genindex`
 * :ref:`modindex`

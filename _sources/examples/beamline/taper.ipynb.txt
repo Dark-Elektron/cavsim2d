@@ -707,7 +707,7 @@
     "* Shallower is cheaper: the loss and kick factors fall steeply as the transition\n",
     "  lengthens, which is the whole reason to taper rather than step.\n",
     "\n",
-    "See [Assembling a beam line](beam_line_assembly.ipynb) for concatenation itself,\n",
+    "See [the beam lines tutorial](../../tutorials/11_beam_lines.ipynb) for concatenation itself,\n",
     "and [A multi-cavity module](multi_cavity_module.ipynb) for a line that uses\n",
     "tapers to match its external beam pipe to the cavity bore."
    ]

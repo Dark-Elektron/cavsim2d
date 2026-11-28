@@ -288,22 +288,12 @@
      },
      "metadata": {},
      "output_type": "display_data"
-    },
-    {
-     "data": {
-      "text/plain": [
-       "<Axes: xlabel='f [MHz]', ylabel='$|Z_\\\\parallel|$ [k$\\\\Omega$]'>"
-      ]
-     },
-     "execution_count": 5,
-     "metadata": {},
-     "output_type": "execute_result"
     }
    ],
    "source": [
     "module.wakefield.run({'MROT': 0, 'wakelength': 20, 'bunch_length': 25})\n",
     "print('module |k_loss| = %.4f V/pC' % module.wakefield.qois['|k_loss| [V/pC]'])\n",
-    "module.wakefield.plot_impedance(kind='longitudinal')"
+    "module.wakefield.plot_impedance(kind='longitudinal');"
    ]
   },
   {

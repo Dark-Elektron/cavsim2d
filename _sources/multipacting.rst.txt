@@ -1,231 +1,99 @@
 Multipacting
 ============
 
-The multipacting module tracks emitted electrons in a cavity's eigenmode field
-with secondary emission and reports the field levels at which a resonant electron
-avalanche builds up. It follows the solver-object pattern: everything is reached
-through ``cav.multipacting``. See :doc:`theory/multipacting` for the physics.
+An electron hitting a cavity wall can knock out more electrons. If the field brings
+them back to the wall in step with its own oscillation, each impact frees more, and
+their number grows from one RF cycle to the next: multipacting. It takes power from
+the field and can stop a cavity from reaching its gradient. The multipacting analysis
+launches electrons from the wall into the cavity's field, tracks them over many
+impacts at a range of field levels, and shows where electrons survive and where they
+multiply. :doc:`theory/multipacting` describes the method.
 
-The electromagnetic field is the monopole eigenmode; ``run()`` solves it
-first if it has not been computed, so a single call is enough.
+:doc:`tutorials/08_multipacting` teaches the analysis step by step; this page is the
+full reference. Everything is reached through ``cav.multipacting``.
 
-Interface
-*********
-.. code-block:: python
-
-    from cavsim2d import EllipticalCavity
-
-    tesla = [42, 42, 12, 19, 35, 57.7, 103.353]
-    cav = EllipticalCavity(1, tesla, tesla, tesla, beampipe='none')
-
-    cav.multipacting.run({
-        'epks': [e * 1e6 for e in range(1, 46)],   # peak fields to sweep [V/m]
-        'phis': None,                              # launch phases (default 72)
-        'proc_count': None,                        # parallel workers (auto)
-    })
-
-When called without a config, sensible defaults are used (a 0–80 MV/m sweep,
-72 launch phases, an emission band at the equator, the bundled copper SEY).
-
-Configuration
-*************
-``run()`` accepts a dictionary (or keyword arguments):
-
-.. list-table::
-   :header-rows: 1
-   :widths: 22 78
-
-   * - Key
-     - Meaning
-   * - ``mode``
-     - 0-based eigenmode index (default the fundamental, the accelerating mode).
-   * - ``epks``
-     - Peak surface fields to sweep, in V/m. Default: 0–80 MV/m in 192 steps.
-   * - ``phis``
-     - Initial RF launch phases [rad]. Default: 72 phases over :math:`[0, 2\pi]`.
-   * - ``xrange``
-     - Emission-site z-interval [m]. Default: a small band at the equator (where
-       elliptical-cavity multipacting concentrates).
-   * - ``v_init``
-     - Emission energy [eV] (default 2).
-   * - ``loss_model``
-     - ``'field'`` (absorb on an unfavourable surface field, default),
-       ``'wait'`` (re-launch uncounted), or ``'always'`` (re-launch and count).
-   * - ``proc_count``
-     - Parallel workers for the field sweep. ``None`` (default) auto-picks from
-       the CPU count; ``1`` runs in-process.
-   * - ``t_max``
-     - Track duration [s] per launch (default ``1000e-10`` ≈ 13 RF cycles).
-   * - ``eigenmode_config``
-     - Passed to the auto eigenmode solve (e.g. a finer ``mesh_config`` for
-       near-wall accuracy).
-   * - ``pec_maxh``
-     - Local mesh size [mm] on the PEC wall, just for multipacting (see below).
-
-.. note::
-   Each parallel worker is a plain subprocess, so the sweep works identically
-   from notebooks and scripts (no ``if __name__ == '__main__':`` guard needed)
-   on every platform. ``proc_count=1`` runs in-process. Per-worker progress is
-   written to ``multipacting/mworker_{p}.log``; if a worker crashes, its
-   traceback is included in the raised error.
-
-The complete merged configuration (defaults included) is what runs and what
-``multipacting/config.json`` records, so a saved config always reproduces the run.
-
-Stepwise setup and inspection
-*****************************
-Everything can be bundled into ``run(config)``, but each step can also be set —
-and inspected — individually beforehand: stage the mesh, look at it, stage
-the emission band, look at the emission points, *then* run.
+Running it
+**********
+Prepare the run one step at a time, looking at each before you run:
 
 .. code-block:: python
+
+    import numpy as np
 
     mp = cav.multipacting
-    mp.set_mesh_parameters(h=6, p=3, pec_maxh=1.0)   # multipacting's own mesh
-    mp.show_mesh()                                   # inspect it (no solve)
+    mp.set_mesh_parameters(h=6, p=3, pec_maxh=1.0)   # the mesh for the field
+    mp.show_mesh()
 
-    mp.set_xrange([-0.005, 0.005])                   # emission band [m]
-    mp.show_emission_points()                        # the sites the tracker will use
+    mp.set_emission_points([-0.005, 0.005])          # where electrons start, z in metres
+    mp.show_emission_points()
 
-    mp.set_epks([e * 1e6 for e in range(1, 46)])     # sweep values [V/m]
-    mp.set_phis(np.linspace(0, 2 * np.pi, 72))       # launch phases
+    mp.run({'epks': np.linspace(1e6, 45e6, 45),      # peak surface fields, V/m
+            'phis': np.linspace(0, 2 * np.pi, 72)})  # launch phases, rad
 
-    mp.run(proc_count=1)                             # uses everything staged
+The field is the cavity's monopole mode. ``run()`` solves it first if it has not been
+solved yet, so the mesh step is optional, but the wall needs a fine mesh; see
+`The mesh near the wall`_. The emission points are required: they say from which
+part of the wall, between two values of ``z`` in metres, the electrons start.
+``show_emission_points()`` draws the wall and marks the points; ``n_points=``
+adds launch points between the mesh's own points along the wall.
 
-``set_*()`` calls chain (each returns the solver). :meth:`show_mesh` previews
-the mesh multipacting would use *right now* — the staged own-field mesh when
-mesh parameters / ``pec_maxh`` were set, otherwise the eigenmode mesh;
-:meth:`show_emission_points` marks the wall points the staged (or given)
-``xrange`` selects.
+Each ``set_*`` call can instead be a key of the ``run()`` dictionary, and a key given
+both ways takes the ``run()`` value, with a warning.
 
-Staged values are merged under the ``run()`` config. If a key is given both
-ways, ``run()`` emits a ``UserWarning`` naming the key(s) — the config entry at
-the point of calling ``run()`` takes precedence over the previously staged value.
-
-Surface-refined mesh (``pec_maxh``)
-***********************************
-The surviving electrons live in a sub-millimetre layer at the wall and bounce
-~20 times, so multipacting needs more near-wall field resolution than the
-eigenmode QOIs do. ``pec_maxh`` refines the mesh on the PEC surface only:
+Reading the results
+*******************
 
 .. code-block:: python
 
-    cav.multipacting.run({'pec_maxh': 1.0, ...})    # 1 mm wall elements
+    mp.plot_counter()              # c20/c0: where electrons survive
+    mp.plot_enhanced_counter()     # e20/c0: where they multiply
+    mp.plot_final_energy()         # the energy of their last impact
+    mp.plot_distance_map(epk_i=10) # where each launch ends up, at one field level
+    mp.plot_trajectories()         # browse the paths (in a notebook)
 
-With ``pec_maxh`` set, multipacting solves the monopole eigenmode on its own
-surface-refined mesh, stored under ``multipacting/field/`` — the shared
-``cav.eigenmode`` results (and everything computed from them: QOIs, impedance,
-dispersion) are left untouched. Each analysis stays internally consistent
-with its own mesh, so nothing is recomputed or replaced behind your back.
-Without ``pec_maxh``, the existing eigenmode field is reused as before
-(``run()`` solves it first if missing).
+- The counter function, :math:`c_{20}/c_0`, is the fraction of the launched electrons
+  still bouncing after 20 impacts. Where it is above zero, electrons have locked
+  into a resonant path.
+- The enhanced counter, :math:`e_{20}/c_0`, also counts the electrons each impact
+  frees. Above 1 their number grows: multipacting.
+- The final impact energy tells you why: an electron frees more than one other only
+  in a band of impact energies, which the secondary emission yield of the wall sets.
+  The plot marks the band's edges.
 
-The multipacting-owned mesh keeps a straight boundary (the field itself is
-solved at full order ``p``): the tracker's collision surface is the polyline
-through the wall vertices, and only on a straight mesh does that polyline
-coincide exactly with the element edges — the construction the original
-PyMultipact validated. On a *curved* mesh the two disagree by the chord
-sagitta, and computed impact points can fall outside the mesh at concave wall
-sections (a ``Meshpoint not in mesh`` failure). For the same reason, if you
-track with a wide emission band (an ``xrange`` reaching towards the iris),
-prefer setting mesh parameters / ``pec_maxh`` — the curved eigenmode mesh of
-the reuse path is only guaranteed near the (convex) equator, where the default
-emission band sits. With the fine ``pec_maxh`` wall the geometric error of the
-straight boundary is micrometres, and the fundamental agrees with the curved
-eigenmode mesh to :math:`\sim 10^{-4}` relative.
+The numbers are ``mp.epk`` (the peak fields, in MV/m), ``mp.counter`` and
+``mp.final_energy``; ``mp.results`` holds everything the run saved.
 
-Secondary emission yield
-************************
-A copper-like SEY curve is bundled and used by default. Supply your own
-two-column table (impact energy [eV], yield):
+Each plot takes ``ax`` and ``show``. ``show=False`` returns the axes without drawing
+them, to add another cavity:
 
 .. code-block:: python
 
-    cav.multipacting.set_sey('my_material.sey')
-    cav.multipacting.plot_sey()
+    ax = mp.plot_counter(show=False)
+    other.multipacting.plot_counter(ax=ax)
 
-Results and visualisation
-*************************
-.. code-block:: python
+``plot_counter(launchable_norm=True)`` divides by the fraction of electrons that can
+leave the wall at all, about one half, as the MultiPac code does.
 
-    mp = cav.multipacting
-    mp.counter          # counter function c20/c0 vs peak field
-    mp.epk              # peak-field axis [MV/m]
-    mp.final_energy     # mean final impact energy [eV]
-    mp.results          # the full saved result dict (incl. 'sweep_time [s]')
-
-    mp.plot_counter()              # multipacting barriers (c20/c0 vs Epk)
-    mp.plot_final_energy()         # impact energy vs Epk, SEY crossovers marked
-    mp.plot_enhanced_counter()     # e20/c0 (avalanche where > 1)
-    mp.plot_distance_map(epk_i=10) # MultiPac-style d20 map for one field level
-    mp.plot_trajectories()         # interactive viewer (notebook; ipywidgets)
-
-Every ``plot_*`` (and ``show_*``) method displays the figure by default
-(``show=True``): a plot appears without a manual ``plt.show()``. Pass
-``show=False`` to keep the axes live for overlaying or to reuse the returned
-``ax``:
+Animations
+**********
+``animate_trajectories()`` plays the surviving electrons moving along their paths, in
+a notebook or to a file:
 
 .. code-block:: python
 
-    ax = mp.plot_counter(show=False)          # don't display yet
-    other.multipacting.plot_counter(ax=ax)    # overlay a second cavity, then show
+    mp.animate_trajectories()                            # every survivor
+    mp.animate_trajectories(epk_i=83)                    # one field level
+    mp.animate_trajectories(epk_i=83, zoom='follow')     # the view follows them
+    mp.animate_trajectories(epk_i=83, save='mp.mp4')     # to a file (.gif or .mp4)
 
-``plot_counter(launchable_norm=True)`` divides by the launchable fraction
-(~0.5), matching MultiPac's normalisation.
+``epk_i``, ``phi_i`` and ``traj`` choose field levels, launch phases and electrons by
+index; with ``phi_i`` and ``traj`` both given, the electrons of either are shown.
+``color_by`` colours the paths by ``'energy'`` (the default) or ``'velocity'``.
+The paths are a fraction of a millimetre across, so the view zooms in on them
+(``zoom='auto'``); ``zoom=None`` shows the whole cavity.
 
-The peak-field sweep shows a live progress bar over the field levels as the
-workers finish them (``run({'progress': False})`` to silence it), prints its
-wall-clock time when it finishes, and records it as
-``mp.results['sweep_time [s]']``.
-
-``plot_trajectories(color_by='energy')`` (or ``'velocity'``) gradient-colours
-the viewed path — on a log scale, since wall-hugging multipacting electrons
-(:math:`\sim 10^2` eV) and gap-crossing electrons (:math:`\sim 10^5` eV)
-coexist in the same result.
-
-Animation
-*********
-``animate_trajectories()`` animates the surviving trajectories as moving heads
-with a short fading trace, gradient-coloured by ``'energy'`` (default) or
-``'velocity'``. In a notebook it plays inline automatically:
-
-.. code-block:: python
-
-    mp.animate_trajectories()                        # plays inline (all survivors)
-    mp.animate_trajectories(epk_i=83)                # one field level
-    mp.animate_trajectories(epk_i=[80, 83],          # a group of levels,
-                            phi_i=range(0, 72, 8),   # phases,
-                            traj=[0, 1, 2])          # and/or trajectories
-    mp.animate_trajectories(epk_i=83, save='mp.gif')        # write GIF
-    mp.animate_trajectories(epk_i=83, save='mp.mp4')        # write MP4 (ffmpeg)
-
-``epk_i`` / ``phi_i`` / ``traj`` select by field level, launch phase and
-trajectory index (int or list; ``None`` = all, the default). ``epk_i``
-restricts the field levels; within them, ``traj`` (by bright-set index) and
-``phi_i`` (by launch phase) are combined as a union — giving both shows the
-named trajectories *and* those at the named phases, so adding a selector only
-adds trajectories (it never intersects them to nothing). Out-of-range indices
-are skipped with a warning. ``trail`` sets the trace length, ``step``
-subsamples long tracks, ``fps`` the playback rate. ``zoom='auto'`` (default)
-frames the trajectories — the orbits are sub-millimetre, invisible at
-full-cavity scale; ``zoom=None`` shows the whole cavity.
-
-Rendering every frame is the slow part when many particles survive, so a
-progress bar with timing is shown (``progress=True``). The call always
-returns the :class:`~matplotlib.animation.FuncAnimation`, so the two-step form
-still works::
-
-    anim = mp.animate_trajectories(embed=False)   # build without playing inline
-    anim.save('animation.gif')                    # …then save (with a progress bar)
-
-Inline playback is controlled by ``embed`` (``'auto'`` plays in a notebook
-unless ``save`` was given; ``True``/``False`` forces it).
-
-Phase space
-***********
-``animate_phase_space(x, y)`` is the phase-space companion: the same moving-head,
-fading-trail video, but you choose what each axis (and the colour) plots. Any two
-per-point quantities compose:
+``animate_phase_space(x, y)`` plays the same electrons with any two quantities on the
+axes:
 
 .. list-table::
    :header-rows: 1
@@ -234,49 +102,101 @@ per-point quantities compose:
    * - key
      - unit
      - quantity
-   * - ``'z'`` / ``'r'``
+   * - ``'z'``, ``'r'``
      - mm
-     - axial / radial position (stored directly)
-   * - ``'vz'`` / ``'vr'``
+     - position along the axis, and from it
+   * - ``'vz'``, ``'vr'``
      - m/s
-     - axial / radial velocity
-   * - ``'speed'`` (``'v'``)
+     - velocity along the axis, and away from it
+   * - ``'speed'``
      - m/s
-     - speed :math:`|v|`
-   * - ``'energy'`` (``'ke'``)
+     - speed
+   * - ``'energy'``
      - eV
-     - relativistic kinetic energy
+     - kinetic energy
    * - ``'phase'``
      - deg
-     - RF phase (wrapped to one cycle)
+     - RF phase, within one cycle
    * - ``'time'``
      - ns
-     - elapsed time since launch
+     - time since launch
 
 .. code-block:: python
 
-    mp.animate_phase_space()                          # default: z vs r (real space)
     mp.animate_phase_space(x='z', y='vz')             # axial phase space
-    mp.animate_phase_space(x='phase', y='energy')     # the RF "bucket" view
-    mp.animate_phase_space(x='z', y='vz', zoom='follow')    # adaptive camera
-    mp.animate_phase_space(x='vz', y='vr', color_by='time', save='ps.mp4')
+    mp.animate_phase_space(x='phase', y='energy')     # energy against RF phase
 
-Selection (``epk_i`` / ``phi_i`` / ``traj``), ``trail`` / ``step`` / ``fps``,
-``save``, ``embed`` and the returned ``FuncAnimation`` behave exactly as for
-``animate_trajectories``. ``zoom='auto'`` (default) fixes one box around all the
-selected points; ``zoom='follow'`` is an adaptive camera that re-frames each
-axis onto the particles still alive every frame (exponentially smoothed by
-``zoom_smooth``), so an orbit that starts wide closes in as the electrons localise
-— the same idea as the trajectory ``zoom='follow'``, adapted to the independent,
-mixed-unit axes. Unlike the real-space plot there is no cavity-wall overlay and no
-equal aspect.
+Velocities and energies are worked out from the recorded positions, so they look
+jagged near the wall impacts.
 
-.. note::
+Settings
+********
+.. list-table::
+   :header-rows: 1
+   :widths: 22 78
 
-   Only ``z``/``r`` are stored; ``vz``/``vr``/``speed``/``energy`` are
-   finite-differenced from the recorded position history (the same derivation
-   the trajectory colouring uses), so velocity axes look jagged near wall impacts.
-   The animation shows only the 20-hit bright set (resonant survivors), and the
-   tracker is axisymmetric, so these are 2-D projections — there is no 3-D momentum.
+   * - Key
+     - Meaning
+   * - ``xrange``
+     - Required: the part of the wall the electrons start from, ``[z_min, z_max]``
+       in metres. ``set_emission_points`` sets it.
+   * - ``n_points``
+     - Launch points to add along the wall between the mesh's own points.
+   * - ``epks``
+     - The peak surface fields to sweep, in V/m. Default: 0 to 80 MV/m in 192
+       steps.
+   * - ``phis``
+     - The launch phases, in radians. Default: 72 over :math:`[0, 2\pi]`.
+   * - ``mode``
+     - Which mode's field to use, counting from 0 (default 0, the fundamental).
+   * - ``v_init``
+     - The energy an electron starts with, in eV (default 2).
+   * - ``t_max``
+     - How long each electron is tracked, in seconds (default ``1000e-10``).
+   * - ``loss_model``
+     - What happens to an electron the field pushes back into the wall:
+       ``'field'`` (it is lost, the default), ``'wait'`` (it waits and starts
+       again, uncounted) or ``'always'`` (it starts again, counted).
+   * - ``pec_maxh``
+     - The element size on the wall, in mm; see `The mesh near the wall`_.
+   * - ``proc_count``
+     - How many processes share the field levels. ``None`` (the default) picks from
+       the number of CPUs; ``1`` runs in the notebook's own process.
+   * - ``progress``
+     - Show a progress bar over the field levels (default True).
 
-See the worked example: :doc:`examples/multipacting/tesla`.
+The run saves the complete set of settings it used in ``multipacting/config.json``,
+and each process writes its progress to ``multipacting/mworker_<n>.log``.
+
+The mesh near the wall
+**********************
+The electrons that matter stay within a fraction of a millimetre of the wall, so
+multipacting needs the field resolved much more finely there than the figures of
+merit do. ``pec_maxh`` sets the element size on the wall alone:
+
+.. code-block:: python
+
+    mp.set_mesh_parameters(h=6, p=3, pec_maxh=1.0)   # 1 mm elements on the wall
+
+With ``pec_maxh`` set, the multipacting analysis solves the field on its own mesh, in
+``multipacting/field/``, and leaves the eigenmode results alone. Without it, it reuses
+the eigenmode field. Set it whenever the emission points reach beyond the equator,
+for example towards the iris.
+
+Secondary emission yield
+************************
+How many electrons an impact frees depends on the wall material and the impact
+energy. A copper-like yield curve is used by default. To use your own, give a file of
+two columns, impact energy in eV and yield:
+
+.. code-block:: python
+
+    mp.set_sey('my_material.sey')
+    mp.plot_sey()
+
+How-to guides
+*************
+The shape how-to guides run the analysis on other walls:
+:doc:`examples/shapes/spline_cavity`, :doc:`examples/shapes/rf_gun`, and
+:doc:`examples/shapes/reentrant_cavity`, whose folded wall is where multipacting
+electrons can be trapped.

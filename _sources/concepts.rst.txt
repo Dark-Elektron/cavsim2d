@@ -121,8 +121,9 @@ cavity per parameter combination (``'tensor'`` = the full grid; ``'hadamard'`` =
 element-wise, requiring equal-length value lists), each in its own folder. It
 returns a Study, so any analysis runs on the whole family at once; ``sw.results()``
 joins the swept values with the QOIs into a single comparison table, and
-``sw.sweep_table`` records which cavity is which. See the
-:doc:`examples/studies/parameter_sweep` example.
+``sw.sweep_table`` records which cavity is which, and ``sw.plot_sweep(...)`` plots
+the figures of merit against the swept dimension. :doc:`tutorials/06_studies` runs a
+sweep.
 
 Configuration dictionaries
 --------------------------
@@ -186,8 +187,8 @@ UQ (``uq_config``, nested inside an eigenmode/wakefield/tune config):
 
     {
       'variables': ['Req', 'Ri'],   # geometry variables to perturb
-      'delta': [0.05, 0.05],        # relative (or absolute) spread per variable
-      'method': ['Quadrature', 'Stroud3'],  # or a Gaussian/LHS Monte-Carlo design
+      'delta': [0.05, 0.05],        # spread per variable, added to it [mm; m for an RF gun]
+      'method': ['Quadrature', 'Stroud3'],  # uniform +/- delta; ['normal', N]: std delta
       'cell_complexity': 'simplecell',       # or 'multicell' (per-half-cell perturb)
     }
 
@@ -201,13 +202,19 @@ Solved fields are reduced to scalar QOIs (written to ``qois.json``). The azimuth
 order ``m`` sets both *which* mode is reported and *how* the QOIs are defined.
 
 - Monopole (m = 0) — the accelerating family. The reported mode defaults to the
-  pi-mode (index ``n_cells`` of the fundamental passband). QOIs include
+  pi-mode (``mode_of_interest = n_cells``, the highest of the fundamental passband).
+  QOIs include
   ``freq [MHz]``, ``R/Q [Ohm]``, ``G [Ohm]``, ``Q []``, ``Epk/Eacc []``,
   ``Bpk/Eacc [mT/MV/m]``, and — for multicell cavities — the cell-to-cell coupling
   ``kcc [%]`` and field flatness ``ff [%]``.
 - m >= 1 (dipole, quadrupole, …) — the deflecting / higher-order-mode families.
-  The reported mode defaults to mode 1 (the lowest of the deflecting passband); the
+  The reported mode defaults to the lowest of the deflecting passband
+  (``mode_of_interest = 1``); the
   accelerating voltage is evaluated off-axis because ``E_z ~ r^m`` vanishes on axis.
+  ``Vacc``, ``Eacc`` and ``R/Q`` then hold the transverse values, and
+  ``R/Q_t [Ohm/m^(2(m-1))]`` is normalised so that it does not depend on the radius
+  the voltage is read at (for the dipole it equals ``R/Q``). ``kcc [%]`` reuses the
+  monopole passband formula, so it means little for a deflecting passband.
 
 R/Q convention. cavsim2d reports the *linac* (accelerator) definition
 :math:`R/Q = V^2/(\omega U)`. This is twice the *circuit* definition
@@ -223,3 +230,57 @@ want represented before reading the impedance.
 
    Because the merged config is saved next to every result, the fastest way to see
    exactly what a run used is to open ``<cavity>/<analysis>/config.json``.
+
+.. _mode-numbering:
+
+Mode numbering
+--------------
+
+Within each polarisation, modes are numbered in order of frequency. Where you
+choose which modes are reported, the numbering counts from 1; everywhere else it
+counts from 0:
+
+- From 1: ``mode_of_interest`` and the mode field of an objective name
+  (``'dipole:2:freq [MHz]'`` is the second dipole mode; see
+  :ref:`objective-names`). ``mode_of_interest=1`` is the lowest mode, and the
+  monopole default, ``n_cells``, is the pi-mode at the top of the fundamental
+  passband.
+- From 0: ``cav.show_fields(mode=...)``, the ``mode`` column of
+  ``cav.eigenmode.qois_df`` and the multipacting ``mode`` setting.
+
+So the accelerating pi-mode of a 9-cell cavity is ``mode_of_interest=9``, the
+objective ``'monopole:9:R/Q [Ohm]'``, and ``cav.show_fields(mode=8)``.
+
+.. _objective-names:
+
+Objective names
+---------------
+
+Monopole and m-pole results share QOI names (``freq [MHz]``, ``R/Q [Ohm]``,
+``G [Ohm]``, …), so every UQ and optimisation objective names its polarisation, and
+can also name a mode:
+
+.. code-block:: text
+
+    monopole:R/Q [Ohm]              # the polarisation's (first) mode of interest
+    dipole:R/Q_t [Ohm/m^(2(m-1))]   # a QOI that only m >= 1 reports
+    dipole:2:freq [MHz]             # dipole, mode 2 (counting from 1)
+    1:freq [MHz]                    # the azimuthal order m instead of its name
+
+The separator is ``:``. A bare ``'freq [MHz]'`` raises an error, and so does an
+objective naming a QOI or a mode the run does not produce; the message lists what
+is available. Naming a polarisation is enough to have it solved: a UQ run adds it
+to ``eigenmode_config['polarisation']``. Wakefield objectives (``ZL``, ``ZT``)
+take no polarisation.
+
+``mode_of_interest`` can be an int, a list, or a dict keyed by polarisation:
+
+.. code-block:: python
+
+    'mode_of_interest': 9                                        # every polarisation
+    'mode_of_interest': [1, 2, 3]                                # three, for every one
+    'mode_of_interest': {'monopole': [1, 2, 3, 4], 'dipole': 1}  # different counts
+
+The first mode listed is the primary one, reported in ``qois.json``. Every listed
+mode is written to ``qois_moi.json`` and can be used as an objective
+(``'monopole:4:freq [MHz]'``).

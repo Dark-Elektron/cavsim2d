@@ -6,7 +6,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 import numpy as np
 
-from cavsim2d import BLA, Bellows, Taper
+from cavsim2d import BLA, Bellows, EllipticalCavity, Taper
 from cavsim2d.utils.style import apply_style, WARM
 
 apply_style()
@@ -206,7 +206,61 @@ def taper_figure():
     plt.close(fig)
 
 
+# ── elliptical cell ───────────────────────────────────────────────────────
+
+def elliptical_figure():
+    """One half-cell, iris (z = 0) to equator (z = L), with the two ellipses the
+    wall is built from."""
+    A, B, a, b, Ri, L, Req = 42.0, 42.0, 12.0, 19.0, 35.0, 57.7, 103.353
+    cav = EllipticalCavity(1, [A, B, a, b, Ri, L, Req], beampipe='none')
+    pts = np.asarray(cav.profile().contour_points(1e-4, skip=('AXI', 'PMC'))) * 1e3
+    z_eq = pts[np.argmax(pts[:, 1]), 0]             # the equator sits at the cell's top
+    half = pts[pts[:, 0] <= z_eq + 1e-9]
+    half = half[half[:, 0] >= z_eq - L - 1e-9]
+    z, r = half[:, 0] - (z_eq - L), half[:, 1]      # iris at z = 0, equator at z = L
+
+    fig, ax = plt.subplots(figsize=(8.0, 7.4))
+    ax.plot(z, r, color=WALL, lw=2.0, zorder=3)
+    axis(ax, -16, L + 4)
+
+    # the half of each ellipse on this half-cell's side: the equator ellipse to
+    # the left of its centre, the iris ellipse to the right of its centre
+    for (zc, rc, ha_, hb_, t0) in ((L, Req - B, A, B, np.pi / 2),
+                                   (0.0, Ri + b, a, b, -np.pi / 2)):
+        t = np.linspace(t0, t0 + np.pi, 200)
+        ax.plot(zc + ha_ * np.cos(t), rc + hb_ * np.sin(t), color=DIM, lw=0.8,
+                ls=(0, (4, 3)), zorder=2)
+        ax.plot(zc, rc, '+', color=DIM, ms=7, zorder=2)
+
+    # the equator ellipse: half-axes A (along z) and B (along r)
+    dim(ax, (L, Req - B), (L - A, Req - B), 'A', offset=(0, 2.6))
+    dim(ax, (L, Req - B), (L, Req), 'B', offset=(2.6, 0), ha='left')
+    # the iris ellipse: half-axes a and b
+    dim(ax, (0.0, Ri + b), (a, Ri + b), 'a', offset=(0, 2.6))
+    dim(ax, (0.0, Ri + b), (0.0, Ri), 'b', offset=(-2.4, 0), ha='right')
+
+    # the overall dimensions
+    tick(ax, -11, 0, Ri)
+    dim(ax, (-11, 0), (-11, Ri), 'Ri', offset=(-2.4, 0), ha='right')
+    ax.plot([-12, a + 2], [Ri, Ri], color=DIM, lw=0.6, ls=':', zorder=1)
+    tick(ax, L + 9, 0, Req)
+    dim(ax, (L + 9, 0), (L + 9, Req), 'Req', offset=(2.6, 0), ha='left')
+    ax.plot([L, L + 11], [Req, Req], color=DIM, lw=0.6, ls=':', zorder=1)
+    dim(ax, (0.0, 8.0), (L, 8.0), 'L  (half-cell length)', offset=(0, 3.0))
+    for zz in (0.0, L):
+        tick(ax, zz, 0, 10)
+
+    call(ax, 'iris', (0.0, Ri), (14, Ri - 12), ha='left')
+    ax.text(L, Req + 5, 'equator', color=DIM, fontsize=9, ha='center')
+
+    finish(ax, 'Elliptical half-cell: [A, B, a, b, Ri, L, Req]', -22, L + 24, Req + 12, -5)
+    fig.tight_layout()
+    fig.savefig(os.path.join(OUT, 'elliptical_nomenclature.png'), dpi=160)
+    plt.close(fig)
+
+
 bellows_figure()
 bla_figure()
 taper_figure()
+elliptical_figure()
 print('wrote nomenclature figures to', OUT)

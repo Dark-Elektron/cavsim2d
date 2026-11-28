@@ -405,23 +405,6 @@
      },
      "metadata": {},
      "output_type": "display_data"
-    },
-    {
-     "data": {
-      "text/plain": [
-       "array([[<Axes: title={'center': 'freq [MHz]'}, xlabel='degrees of freedom', ylabel='value'>,\n",
-       "        <Axes: title={'center': 'R/Q [Ohm]'}, xlabel='degrees of freedom'>,\n",
-       "        <Axes: title={'center': 'G [Ohm]'}, xlabel='degrees of freedom'>,\n",
-       "        <Axes: title={'center': 'Epk/Eacc []'}, xlabel='degrees of freedom'>],\n",
-       "       [<Axes: title={'center': 'Bpk/Eacc [mT/MV/m]'}, xlabel='degrees of freedom', ylabel='value'>,\n",
-       "        <Axes: title={'center': 'kcc [%]'}, xlabel='degrees of freedom'>,\n",
-       "        <Axes: title={'center': 'ff [%]'}, xlabel='degrees of freedom'>,\n",
-       "        <Axes: >]], dtype=object)"
-      ]
-     },
-     "execution_count": 4,
-     "metadata": {},
-     "output_type": "execute_result"
     }
    ],
    "source": [
@@ -451,7 +434,7 @@
     "\n",
     "\n",
     "plot_values(mono, ref['monopole'], LONGITUDINAL,\n",
-    "            'Accelerating mode: the reported value as the mesh is refined')"
+    "            'Accelerating mode: the reported value as the mesh is refined');"
    ]
   },
   {
@@ -499,26 +482,11 @@
      },
      "metadata": {},
      "output_type": "display_data"
-    },
-    {
-     "data": {
-      "text/plain": [
-       "array([[<Axes: title={'center': 'freq [MHz]'}, xlabel='degrees of freedom', ylabel='value'>,\n",
-       "        <Axes: title={'center': 'R/Q [Ohm]'}, xlabel='degrees of freedom'>,\n",
-       "        <Axes: title={'center': 'G [Ohm]'}, xlabel='degrees of freedom'>,\n",
-       "        <Axes: title={'center': 'Epk/Eacc []'}, xlabel='degrees of freedom'>],\n",
-       "       [<Axes: title={'center': 'Bpk/Eacc [mT/MV/m]'}, xlabel='degrees of freedom', ylabel='value'>,\n",
-       "        <Axes: >, <Axes: >, <Axes: >]], dtype=object)"
-      ]
-     },
-     "execution_count": 5,
-     "metadata": {},
-     "output_type": "execute_result"
     }
    ],
    "source": [
     "plot_values(dip, ref['dipole'], TRANSVERSE,\n",
-    "            'Deflecting mode: the reported value as the mesh is refined')"
+    "            'Deflecting mode: the reported value as the mesh is refined');"
    ]
   },
   {
@@ -569,23 +537,6 @@
      },
      "metadata": {},
      "output_type": "display_data"
-    },
-    {
-     "data": {
-      "text/plain": [
-       "array([[<Axes: title={'center': 'freq [MHz]'}, xlabel='degrees of freedom', ylabel='relative difference'>,\n",
-       "        <Axes: title={'center': 'R/Q [Ohm]'}, xlabel='degrees of freedom'>,\n",
-       "        <Axes: title={'center': 'G [Ohm]'}, xlabel='degrees of freedom'>,\n",
-       "        <Axes: title={'center': 'Epk/Eacc []'}, xlabel='degrees of freedom'>],\n",
-       "       [<Axes: title={'center': 'Bpk/Eacc [mT/MV/m]'}, xlabel='degrees of freedom', ylabel='relative difference'>,\n",
-       "        <Axes: title={'center': 'kcc [%]'}, xlabel='degrees of freedom'>,\n",
-       "        <Axes: title={'center': 'ff [%]'}, xlabel='degrees of freedom'>,\n",
-       "        <Axes: >]], dtype=object)"
-      ]
-     },
-     "execution_count": 6,
-     "metadata": {},
-     "output_type": "execute_result"
     }
    ],
    "source": [
@@ -624,7 +575,7 @@
     "\n",
     "err_mono = error_frame(mono, ref['monopole'], LONGITUDINAL)\n",
     "err_dip = error_frame(dip, ref['dipole'], TRANSVERSE)\n",
-    "plot_errors(err_mono, LONGITUDINAL, 'Accelerating mode: difference from the fine solve')"
+    "plot_errors(err_mono, LONGITUDINAL, 'Accelerating mode: difference from the fine solve');"
    ]
   },
   {
@@ -649,25 +600,10 @@
      },
      "metadata": {},
      "output_type": "display_data"
-    },
-    {
-     "data": {
-      "text/plain": [
-       "array([[<Axes: title={'center': 'freq [MHz]'}, xlabel='degrees of freedom', ylabel='relative difference'>,\n",
-       "        <Axes: title={'center': 'R/Q [Ohm]'}, xlabel='degrees of freedom'>,\n",
-       "        <Axes: title={'center': 'G [Ohm]'}, xlabel='degrees of freedom'>,\n",
-       "        <Axes: title={'center': 'Epk/Eacc []'}, xlabel='degrees of freedom'>],\n",
-       "       [<Axes: title={'center': 'Bpk/Eacc [mT/MV/m]'}, xlabel='degrees of freedom', ylabel='relative difference'>,\n",
-       "        <Axes: >, <Axes: >, <Axes: >]], dtype=object)"
-      ]
-     },
-     "execution_count": 7,
-     "metadata": {},
-     "output_type": "execute_result"
     }
    ],
    "source": [
-    "plot_errors(err_dip, TRANSVERSE, 'Deflecting mode: difference from the fine solve')"
+    "plot_errors(err_dip, TRANSVERSE, 'Deflecting mode: difference from the fine solve');"
    ]
   },
   {
