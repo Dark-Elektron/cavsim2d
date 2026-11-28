@@ -695,17 +695,10 @@ class Profile:
         p1 = np.asarray(self._pts[seg['i1']], dtype=float)
         pm = np.asarray(seg['mid'], dtype=float)
 
-        # circumcentre of the three points
-        ax, ay = p0
-        bx, by = pm
-        cx, cy = p1
-        d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+        d = 2 * (p0[0] * (pm[1] - p1[1]) + pm[0] * (p1[1] - p0[1]) + p1[0] * (p0[1] - pm[1]))
         if abs(d) < 1e-18:                       # collinear -> straight
             return [tuple(p0), tuple(p1)]
-        ux = ((ax ** 2 + ay ** 2) * (by - cy) + (bx ** 2 + by ** 2) * (cy - ay)
-              + (cx ** 2 + cy ** 2) * (ay - by)) / d
-        uy = ((ax ** 2 + ay ** 2) * (cx - bx) + (bx ** 2 + by ** 2) * (ax - cx)
-              + (cx ** 2 + cy ** 2) * (bx - ax)) / d
+        ux, uy = self._circumcentre(p0, pm, p1)
         centre = np.array([ux, uy])
         radius = np.linalg.norm(p0 - centre)
 
@@ -777,6 +770,107 @@ class Profile:
                 pts = pts[1:]
             out.extend(tuple(map(float, p)) for p in pts)
         return out
+
+    def write_geo(self, path, parameters=None, lc=0.005):
+        """Write the contour as a gmsh ``.geo`` script, segment for segment.
+
+        Lines stay lines, circular and elliptical arcs become exact ``Circle`` and
+        ``Ellipse`` arcs, and a spline keeps its poles as a ``BSpline`` or
+        ``Bezier``, so the file describes the wall the solver meshes. Each boundary
+        name becomes a ``Physical Line`` group and the enclosed face
+        ``Physical Surface("Domain")``. Material regions are not written: a
+        ``.geo`` carries the outer contour only. Coordinates are in metres.
+
+        Parameters
+        ----------
+        path : str
+            The ``.geo`` file to write.
+        parameters : dict, optional
+            Listed in a comment at the top of the file, ``// name = value``. They
+            are a record of what built the contour, not gmsh parameters: the
+            entities below do not refer to them, and gmsh reserves some names a
+            model uses (an ``RFGun`` has a ``T2``). Only scalar entries are listed.
+        lc : float
+            Characteristic mesh length at every point [m].
+
+        Returns
+        -------
+        str
+            *path*.
+        """
+        out = [f'// {self.name}: written by cavsim2d from its meridian profile [m]']
+        scalars = {k: float(v) for k, v in (parameters or {}).items()
+                   if isinstance(v, (int, float, np.integer, np.floating))
+                   and not isinstance(v, bool)}
+        if scalars:
+            out.append('// parameters:')
+            out += [f'//   {k} = {v!r}' for k, v in scalars.items()]
+        out += ['', 'SetFactory("OpenCASCADE");', '']
+
+        points = [f'Point({i}) = {{{z!r}, {r!r}, 0, {lc}}};'
+                  for i, (z, r) in enumerate(self._pts, start=1)]
+
+        def point(z, r):
+            points.append(f'Point({len(points) + 1}) = {{{float(z)!r}, {float(r)!r}, 0, {lc}}};')
+            return len(points)
+
+        curves, groups = [], {}
+
+        def curve(kind, ids, name):
+            curves.append(f'{kind}({len(curves) + 1}) = {{{", ".join(map(str, ids))}}};')
+            groups.setdefault(name, []).append(len(curves))
+
+        for seg in self._segs:
+            a, b, name = seg['i0'] + 1, seg['i1'] + 1, seg['name']
+            kind = seg['kind']
+            if kind == 'line':
+                curve('Line', (a, b), name)
+            elif kind == 'arc':
+                # A gmsh Circle takes the short way from start to end, so the
+                # three-point arc is written as two halves meeting at its midpoint:
+                # each is under pi even when the whole arc is not.
+                arc = self._arc_points(seg, 3)
+                if len(arc) == 2:                        # collinear: a straight line
+                    curve('Line', (a, b), name)
+                    continue
+                p0, pm, p1 = (np.asarray(p, float) for p in arc)
+                centre = self._circumcentre(p0, pm, p1)
+                ic, im = point(*centre), point(*pm)
+                curve('Circle', (a, ic, im), name)
+                curve('Circle', (im, ic, b), name)
+            elif kind == 'ellipse':
+                c = seg['center']
+                major, _, (ux, uy) = self._ellipse_frame(seg['semi_z'], seg['semi_r'])
+                ic, imaj = point(*c), point(c[0] + major * ux, c[1] + major * uy)
+                curve('Ellipse', (a, ic, imaj, b), name)
+            elif kind == 'spline':
+                poles = [a] + [point(z, r) for z, r in seg['interior']] + [b]
+                curve('Bezier' if seg['spline_kind'] == 'bezier' else 'BSpline', poles, name)
+            else:
+                raise ValueError(f"unknown segment kind {kind!r}")
+
+        out += points + [''] + curves + ['']
+        for name, ids in groups.items():
+            out.append(f'Physical Line("{name}") = {{{", ".join(map(str, ids))}}};')
+        out += ['', f'Curve Loop(1) = {{{", ".join(map(str, range(1, len(curves) + 1)))}}};',
+                'Plane Surface(1) = {1};']
+        if self._signed_area() < 0:                      # clockwise: flip the normal
+            out.append('Reverse Surface {1};')
+        out.append(f'Physical Surface("{self.default_material}") = {{1}};')
+        with open(path, 'w') as f:
+            f.write('\n'.join(out) + '\n')
+        return path
+
+    @staticmethod
+    def _circumcentre(p0, p1, p2):
+        """Centre of the circle through three (z, r) points."""
+        (ax, ay), (bx, by), (cx, cy) = p0, p1, p2
+        d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+        ux = ((ax ** 2 + ay ** 2) * (by - cy) + (bx ** 2 + by ** 2) * (cy - ay)
+              + (cx ** 2 + cy ** 2) * (ay - by)) / d
+        uy = ((ax ** 2 + ay ** 2) * (cx - bx) + (bx ** 2 + by ** 2) * (ax - cx)
+              + (cx ** 2 + cy ** 2) * (bx - ax)) / d
+        return float(ux), float(uy)
 
     # -- queries ------------------------------------------------------------
 

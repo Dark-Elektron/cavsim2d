@@ -4,13 +4,18 @@ continuity constraints. Both eigenmode and wakefield UQ support the multicell pa
 (the ABCI deck is written natively from the perturbed cavity's profile)."""
 import os
 import json
+
+import pandas as pd
 import pytest
 
 pytest.importorskip("ngsolve")
 pytest.importorskip("gmsh")
 
 from conftest import MIDCELL, requires_abci
-from cavsim2d import Study, EllipticalCavity
+from cavsim2d import CavsimWarning, Study, EllipticalCavity
+from cavsim2d.solvers.configs import config_sample
+from cavsim2d.utils.config_validation import validate_uq_config
+from cavsim2d.utils.shapes import perturb_geometry, perturbation_spec
 
 
 def _cavs(project_dir):
@@ -29,7 +34,6 @@ def test_simplecell_uq_produces_statistics(project_dir):
             'objectives': ['monopole:R/Q [Ohm]', 'monopole:freq [MHz]'],
             'delta': [0.05, 0.05],
             'processes': 1,
-            'distribution': 'gaussian',
             'method': ['Quadrature', 'Stroud3'],
             'cell_type': 'mid-cell',
             'cell_complexity': 'simplecell',
@@ -447,3 +451,72 @@ def test_analyse_raises_when_no_varying_inputs():
     Y = pd.DataFrame({'obj': np.arange(30.0)})
     with pytest.raises(ValueError, match=r"[Nn]o varying"):
         analyse(X, Y, N=64)
+
+
+# --- one meaning for a uq_config's spread ---------------------------------------
+
+def test_perturbation_spec_reads_delta_or_the_mode_and_rejects_a_conflict():
+    assert perturbation_spec({'delta': [0.5, 0.2]}, 2) == ('add', [0.5, 0.2])
+    assert perturbation_spec({}, 2) == ('add', [0.01, 0.01])
+    assert perturbation_spec({'delta': 0.3}, 2) == ('add', [0.3, 0.3])
+    assert perturbation_spec({'perturbation_mode': ['mul', 0.02]}, 2) == ('mul', [0.02, 0.02])
+    assert perturbation_spec({'perturbation_mode': 'mul', 'delta': [0.03]}, 1) == ('mul', [0.03])
+    assert perturbation_spec({'perturbation_mode': ['add', 0.3], 'delta': [0.3]}, 1) == ('add', [0.3])
+    with pytest.raises(ValueError, match='twice'):
+        perturbation_spec({'perturbation_mode': ['mul', 0.02], 'delta': [0.05]}, 1)
+    with pytest.raises(ValueError, match='one per variable'):
+        perturbation_spec({'delta': [0.1, 0.2, 0.3]}, 2)
+    with pytest.raises(ValueError, match="'add'"):
+        perturbation_spec({'perturbation_mode': ['scale', 0.1]}, 1)
+    config = {'delta': [0.5]}
+    perturbation_spec(config, 1)
+    assert config == {'delta': [0.5]}                 # read, never modified
+
+
+def test_simplecell_uq_honours_the_magnitude_in_perturbation_mode():
+    """perturb_geometry replaced perturbation_mode[1] with 'delta', or with 0.01
+    when 'delta' was absent, so ['mul', 0.02] perturbed by 1 % at most."""
+    cav = EllipticalCavity(1, MIDCELL, MIDCELL, MIDCELL, beampipe='none')
+    slots = cav.expand_variable('Req')
+    base = {s: cav.get_tune_value(s) for s in slots}
+
+    perturbed, _ = perturb_geometry(cav, {'uq_config': {
+        'variables': ['Req'], 'method': ['stroud3'], 'perturbation_mode': ['mul', 0.02]}})
+    rel = [abs(c.get_tune_value(s) / base[s] - 1) for c in perturbed.values() for s in slots]
+    assert 0.0125 < max(rel) <= 0.02 + 1e-12          # 1 % would be the bug
+
+    perturbed, _ = perturb_geometry(cav, {'uq_config': {
+        'variables': ['Req'], 'method': ['stroud3'], 'delta': [0.5]}})
+    offsets = [abs(c.get_tune_value(s) - base[s]) for c in perturbed.values() for s in slots]
+    assert 0.3 < max(offsets) <= 0.5 + 1e-12          # millimetres, added
+
+
+def test_robust_tune_spread_is_additive_like_every_other_uq_path(project_dir):
+    """run_tune_uq scaled each variable by 1 + delta whatever the config said, so
+    the same uq_config meant a fraction in a robust tune and millimetres in an
+    eigenmode UQ. It now reads the spread the way every other path does."""
+    cav = EllipticalCavity(1, MIDCELL, MIDCELL, MIDCELL, beampipe='none')
+    Study(project_dir).add_cavity([cav], ['RT'])
+    cav.tune.run({'freqs': 801.58, 'cell_type': {'mid-cell': 'Req'}, 'tol': 1e-2,
+                  'eigenmode_config': {'boundary_conditions': 'mm',
+                                       'mesh_config': {'h': 15, 'p': 2}},
+                  'uq_config': {'variables': ['A'], 'delta': [1.0],
+                                'method': ['stroud3'], 'cell_type': 'mid-cell',
+                                'cell_complexity': 'simplecell'}})
+
+    # the final step's nodes are kept beside the statistics
+    nodes = pd.read_csv(os.path.join(cav.tune.folder, 'uq_tune_nodes.csv'), sep='\t')
+    offsets = (nodes['A_m'] - MIDCELL[0]).abs()
+    assert 0.3 < offsets.max() <= 1.0 + 1e-9          # +-1 mm, not +-100 %
+    with open(os.path.join(cav.tune.folder, 'uq_tune_results.json')) as fh:
+        stats = next(iter(json.load(fh).values()))
+    assert stats['freq [MHz]']['stdDev'][0] > 0        # the perturbation reached the solve
+
+
+def test_a_uq_config_is_told_distribution_is_not_read():
+    """The sample config listed 'distribution', so configs carry it, but nothing
+    reads it: the method sets the spread. The sample no longer lists it, and a
+    config that sets it is told."""
+    assert 'distribution' not in config_sample('uq')
+    with pytest.warns(CavsimWarning, match="'distribution' is not read"):
+        validate_uq_config({'variables': ['A'], 'delta': [0.1], 'distribution': 'uniform'})

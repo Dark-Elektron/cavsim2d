@@ -422,7 +422,8 @@ def test_samples_are_valid_configs():
                   'tune': config_validation.validate_tune_config,
                   'multipacting': config_validation.validate_multipacting_config,
                   'uq': config_validation.validate_uq_config,
-                  'optimisation': config_validation.validate_optimisation_config}
+                  'optimisation': config_validation.validate_optimisation_config,
+                  'fds': config_validation.validate_fds_config}
     assert set(validators) == set(CONFIG_SAMPLES)
     cav = _cav()
     with warnings.catch_warnings():

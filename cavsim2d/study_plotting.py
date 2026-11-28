@@ -4,8 +4,7 @@
 """
 from cavsim2d.models.base import Cavity
 from cavsim2d.constants import c0, LABELS, q0
-from cavsim2d.geometry.writers.gmsh import (write_cavity_geometry_cli,
-                                            write_cavity_geometry_cli_flattop)
+from cavsim2d.models.cavity_plotting import one_cell
 from cavsim2d.processes.wakefield import axis_data_coords_sys_transform
 from cavsim2d.utils.data_utils import reorder_legend
 from cavsim2d.utils.printing import error, info
@@ -35,6 +34,33 @@ def _primary(by_label):
 def _qoi(cav, key):
     """*cav*'s eigenmode result *key*, 0 when it has none (for the summary tables)."""
     return (getattr(cav, 'eigenmode_qois', None) or {}).get(key, 0)
+
+
+def _mark_half_axes(ax, cell, z_iris, direction):
+    """Mark the ellipse half-axes of one half-cell on a contour drawn in mm.
+
+    *cell* is ``[A, B, a, b, Ri, L, Req]`` [mm] and *z_iris* the z of its iris
+    plane; *direction* is +1 when the half-cell runs from the iris towards +z and
+    -1 when it runs towards -z.
+    """
+    A, B, a, b, Ri, L, Req = (float(v) for v in cell[:7])
+    z_eq = z_iris + direction * L
+    iris, equator = (z_iris, Ri + b), (z_eq, Req - B)
+    arrow = dict(arrowstyle='<->', color=WARM[1], lw=1.0, shrinkA=0, shrinkB=0)
+    # side: where a vertical arrow's label goes, +1 towards +z. Always into the
+    # half-cell, because the two halves of a cell share the equator and their B
+    # arrows coincide.
+    for (z0, r0), (z1, r1), name, side in (
+            (iris, (z_iris + direction * a, Ri + b), 'a', 0),
+            ((z_iris, Ri), iris, 'b', direction),
+            (equator, (z_eq - direction * A, Req - B), 'A', 0),
+            (equator, (z_eq, Req), 'B', -direction)):
+        ax.annotate('', xy=(z1, r1), xytext=(z0, r0), arrowprops=arrow)
+        ax.annotate(name, xy=(0.5 * (z0 + z1), 0.5 * (r0 + r1)),
+                    xytext=(4 * side, 0) if side else (0, 4), textcoords='offset points',
+                    ha={1: 'left', -1: 'right', 0: 'center'}[side],
+                    va='center' if side else 'bottom', color=WARM[1], fontsize=9)
+    ax.plot(*zip(iris, equator), ls='none', marker='o', ms=3, color=WARM[1])
 
 
 class StudyPlotting:
@@ -356,18 +382,28 @@ class StudyPlotting:
         return [r for r in resolved if r in df_columns]
 
     def get_power_qois(self, cav, rf_config, op_points_list, uq=False):
-        """
+        """RF power budget of one cavity at each operating point.
 
         Parameters
         ----------
-        cavity: object
-            Cavity object
-        op_field: float
-            Cavity operating field
+        cav : Cavity
+            The cavity, with its eigenmode and wakefield results loaded.
+        rf_config : dict
+            ``'SR per turn [MW]'``, and optionally ``'V [GV]'`` (one total voltage
+            per operating point) and ``'Eacc [MV/m]'``, which override the
+            operating points' own values.
+        op_points_list : list of str
+            Names of the operating points, keys of ``cav.operating_points``.
+        uq : bool
+            Return the UQ statistics (expectation, standard deviation, skew,
+            kurtosis) of each quantity instead of its nominal value.
 
         Returns
         -------
-        Dictionary containing quantities of interest (normed optional).
+        dict
+            ``{operating point: {bunch length: {quantity: value}}}`` with
+            ``Ncav``, ``Q0 []``, ``Pstat/cav [W]``, ``Pdyn/cav [W]``,
+            ``Pwp/cav [kW]``, ``Pin/cav [kW]`` and ``PHOM/cav [kW]``.
         """
 
         if uq:
@@ -1319,83 +1355,160 @@ class StudyPlotting:
 
         return axd
 
-    def plot_cavities_contour(self, opt='mid', figsize=None):
-        """Plot geometric contour of Cavity objects
+    @staticmethod
+    def _cell_halves(cav, opt):
+        """``(left, right, beampipe)``: the cell lists of the two half-cells that
+        ``opt`` selects, and where that view has beam pipes. ``None`` for a model
+        without cell lists.
+
+        ``'mid'``: one mid cell. ``'end'``: a mid half-cell joined to the left end
+        half-cell, with the end's beam pipe. ``'all'``: the two end half-cells, with
+        both beam pipes.
+        """
+        if not hasattr(cav, 'mid_cell'):
+            return None
+        if opt.lower() == 'mid':
+            return cav.mid_cell, cav.mid_cell, 'none'
+        if opt.lower() == 'end':
+            return cav.mid_cell, cav.end_cell_left, 'right'
+        return cav.end_cell_left, cav.end_cell_right, 'both'
+
+    def _cell_view(self, cav, opt, pipes=True):
+        """The part of *cav* that ``opt`` selects (see :meth:`_cell_halves`), as a
+        cavity to draw. Cavities without cell lists (spline, gun, pillbox) are
+        returned whole. *pipes* ``False`` leaves the beam pipes off."""
+        halves = self._cell_halves(cav, opt)
+        if halves is None:
+            return cav
+        left, right, beampipe = halves
+        return one_cell(cav, left, right, beampipe=beampipe if pipes else 'none')
+
+    @staticmethod
+    def _wavelength_m(cav):
+        """Free-space wavelength [m] at the cavity's tuned or solved frequency, or
+        ``None`` when it has neither."""
+        f = getattr(cav, 'freq', None) or cav.eigenmode.qois.get('freq [MHz]')
+        return c0 / (float(f) * 1e6) if f else None
+
+    def plot_sweep(self, x, qois='freq [MHz]', by=None, analysis='eigenmode',
+                   ax=None, show=True):
+        """Figures of merit against a swept parameter, from a :meth:`sweep`.
 
         Parameters
         ----------
-        opt: {"mid", "end", "all"}
-            Either plot contour for only mid cells or end cells or the entire cavity
+        x : str
+            The swept variable on the horizontal axis (a column of ``sweep_table``).
+        qois : str or list of str
+            The figure(s) of merit to plot, as named in :meth:`results`, one panel
+            each (default ``'freq [MHz]'``).
+        by : str, optional
+            Another swept variable: one line per value of it. When the sweep varies
+            exactly one other variable, that one is used.
+        analysis : str
+            Whose results to read: ``'eigenmode'`` (default) or ``'wakefield'``.
+        ax : Axes or list of Axes, optional
+            Where to draw, one per QOI.
+        show : bool
+            Display the figure.
 
         Returns
         -------
-
+        Axes, or a dict ``{qoi: Axes}`` when several QOIs are plotted.
         """
-        min_x, max_x, min_y, max_y = [], [], [], []
+        table = getattr(self, 'sweep_table', None)
+        if table is None or table.empty:
+            raise ValueError("plot_sweep needs a sweep: build the study with "
+                             "study.sweep(template, {variable: values}).")
+        swept = list(table.columns)
+        if x not in swept:
+            raise ValueError(f"plot_sweep: {x!r} is not a swept variable; the sweep "
+                             f"varies {swept}.")
+        others = [c for c in swept if c != x]
+        if by is None and len(others) == 1:
+            by = others[0]
+        if by is not None and by not in others:
+            raise ValueError(f"plot_sweep: by={by!r} is not another swept variable; "
+                             f"choose one of {others}.")
 
-        if figsize:
-            fig, axs = plt.subplot_mosaic([[0]], figsize=figsize,
-                                          layout='constrained')
-        else:
-            fig, axs = plt.subplot_mosaic([[0]], figsize=(12, 4),
-                                          layout='constrained')
-        ax = axs[0]
-        ax.set_aspect('equal', adjustable='box')
-        ax.margins(x=0)
+        qois = [qois] if isinstance(qois, str) else list(qois)
+        res = self.results(analysis)
+        missing = [q for q in qois if q not in res.columns]
+        if missing:
+            available = [c for c in res.columns if c not in swept]
+            raise ValueError(f"plot_sweep: no {analysis} results named {missing}. Run "
+                             f"the analysis on the sweep first; available: {available}.")
 
-        for i, cav in enumerate(self.cavities_list):
-            if opt.lower() == 'mid':
-                mid_cell = np.array(cav.shape['IC'])
-                end_cell_left = np.array(cav.shape['IC'])
-                end_cell_right = np.array(cav.shape['IC'])
-                beampipe = 'none'
-            elif opt.lower() == 'end':
-                mid_cell = np.array(cav.shape['IC'])
-                end_cell_left = np.array(cav.shape['IC'])
-                end_cell_right = np.array(cav.shape['OC'])
-                beampipe = 'right'
+        groups = [(None, res)] if by is None else list(res.groupby(by, sort=True))
+        with house_style():
+            if ax is None:
+                _, axes = plt.subplots(1, len(qois), figsize=(4.5 * len(qois), 3.6),
+                                       squeeze=False, layout='constrained')
+                axes = list(axes[0])
             else:
-                mid_cell = np.array(cav.shape['IC'])
-                end_cell_left = np.array(cav.shape['OC'])
-                end_cell_right = np.array(cav.shape['OC'])
-                beampipe = 'both'
+                axes = list(np.atleast_1d(ax))
+            for q, a in zip(qois, axes):
+                for i, (value, grp) in enumerate(groups):
+                    grp = grp.sort_values(x)
+                    label = None if value is None else f'{by} = {value:g}'
+                    a.plot(grp[x], grp[q], 'o-', color=WARM[i % len(WARM)], label=label)
+                a.set_xlabel(x)
+                a.set_ylabel(LABELS.get(q, q))
+            if by is not None:
+                axes[0].legend()
+        _maybe_show(show)
+        return axes[0] if len(qois) == 1 else dict(zip(qois, axes))
 
-            if cav.freq:
-                scale = (cav.freq * 1e6) / c0
-            else:
-                scale = 1
-            if cav.cell_parameterisation == 'flattop':
-                write_cavity_geometry_cli_flattop(mid_cell, end_cell_left, end_cell_right,
-                                                  BP=beampipe, n_cell=1, ax=ax, scale=scale, plot=True, contour=True,
-                                                  lw=4, c=cav.color)
-            else:
-                write_cavity_geometry_cli(mid_cell, end_cell_left, end_cell_right,
-                                          BP=beampipe, n_cell=1, ax=ax, scale=scale, plot=True, contour=True,
-                                          lw=4, c=cav.color)
-            ax.lines[-1].set_label(cav.name)
-            ax.axvline(0, c='k', ls='--')
+    def plot_cavities_contour(self, opt='mid', figsize=None, show=True):
+        """Overlay the cavities' cell contours, each in units of its own wavelength.
+
+        Scaling by the wavelength compares shapes rather than sizes: cavities
+        tuned to different frequencies line up when their shapes are alike. Each
+        is centred on ``z = 0``. Without a frequency (no tune or eigenmode result)
+        for every cavity, the contours are drawn in mm instead.
+
+        Parameters
+        ----------
+        opt : {'mid', 'end', 'all'}
+            ``'mid'``: one mid cell. ``'end'``: a mid half-cell joined to the left
+            end half-cell, with its beam pipe. ``'all'``: the two end half-cells
+            with both beam pipes. Cavities without cell lists are drawn whole.
+        figsize : tuple, optional
+            Figure size (default ``(12, 4)``).
+        show : bool
+            Show the figure (default). Pass ``False`` to add to the returned axes.
+
+        Returns
+        -------
+        matplotlib.axes.Axes
+        """
+        lams = [self._wavelength_m(cav) for cav in self.cavities_list]
+        in_lambda = all(lams)
+        if not in_lambda:
+            info('plot_cavities_contour: not every cavity has a frequency yet, so '
+                 'the contours are drawn in mm rather than in wavelengths.')
+        colors = self._compare_colors()
+        with house_style():
+            fig, ax = plt.subplots(figsize=figsize or (12, 4), layout='constrained')
+            for cav, lam, color in zip(self.cavities_list, lams, colors):
+                profile = self._cell_view(cav, opt).profile()
+                if profile is None:
+                    error(f"plot_cavities_contour: '{cav.name}' has a degenerate "
+                          f"geometry; it is left out.")
+                    continue
+                pts = np.asarray(profile.contour_points(3e-4), dtype=float)
+                z = pts[:, 0] - 0.5 * (pts[:, 0].min() + pts[:, 0].max())
+                unit = lam if in_lambda else 1e-3
+                ax.plot(z / unit, pts[:, 1] / unit, lw=2.5, label=cav.name, color=color)
+            ax.axvline(0, c='k', ls='--', lw=0.8)
+            ax.set_aspect('equal', adjustable='box')
+            ax.set_ylim(0)
+            ax.set_xlabel(r'$z/\lambda$' if in_lambda else '$z$ [mm]')
+            ax.set_ylabel(r'$r/\lambda$' if in_lambda else '$r$ [mm]')
             ax.legend(loc='upper right')
-
-            x_label = r"$z/\lambda$"
-            y_label = r"$r/\lambda$"
-            ax.set_xlabel(x_label)
-            ax.set_ylabel(y_label)
-            min_x.append(min(ax.lines[-1].get_xdata()))
-            min_y.append(min(ax.lines[-1].get_ydata()))
-            max_x.append(max(ax.lines[-1].get_xdata()))
-            max_y.append(max(ax.lines[-1].get_ydata()))
-
-        ax.set_ylim(0)
-
-        # plt.tight_layout()
-
-        # save plots
-        fname = [cav.name for cav in self.cavities_list]
-        fname = '_'.join(fname)
-
-        self.save_all_plots(f"{fname}_contour_{opt}.png")
-
-        # fig.show()
+        names = '_'.join(cav.name for cav in self.cavities_list)
+        self.save_all_plots(f"{names}_contour_{opt}.png")
+        _maybe_show(show)
+        return ax
 
     # -- Cross-domain comparison plots (span eigenmode + wakefield) ----------
     # Renamed from plot_compare_all_* — these overlay both fundamental-mode and
@@ -1421,75 +1534,57 @@ class StudyPlotting:
         _maybe_show(show)
         return r
 
-    def plot_cavities_contour_dimension(self, opt='mid', figsize=None):
-        """Plot geometric contour of Cavity objects
+    def plot_cavities_contour_dimension(self, opt='mid', figsize=None, show=True):
+        """Each cavity's cell contour in mm, with its ellipse half-axes marked.
+
+        One panel per cavity. On every half-cell the iris ellipse (half-axes ``a``
+        along z, ``b`` along r) and the equator ellipse (``A``, ``B``) are marked
+        from their centres. The cells are drawn without beam pipes.
 
         Parameters
         ----------
-        opt: {"mid", "end", "all"}
-            Either plot contour for only mid cells or end cells or the entire cavity
+        opt : {'mid', 'end', 'all'}
+            As in :meth:`plot_cavities_contour`: one mid cell, a mid half-cell with
+            the left end half-cell, or the two end half-cells.
+        figsize : tuple, optional
+            Figure size (default ``(12, 4)``).
+        show : bool
+            Show the figure (default). Pass ``False`` to add to the returned axes.
 
         Returns
         -------
-
+        dict
+            The axes, keyed by cavity name.
         """
-        min_x, max_x, min_y, max_y = [], [], [], []
-
-        if figsize:
-            fig, axs = plt.subplot_mosaic([[cav.name for cav in self.cavities_list]], figsize=figsize,
+        names = [cav.name for cav in self.cavities_list]
+        with house_style():
+            fig, axs = plt.subplot_mosaic([names], figsize=figsize or (12, 4),
                                           layout='constrained')
-        else:
-            fig, axs = plt.subplot_mosaic([[cav.name for cav in self.cavities_list]], figsize=(12, 4),
-                                          layout='constrained')
-
-        for i, (cav, key) in enumerate(zip(self.cavities_list, axs)):
-            ax = axs[key]
-            ax.set_aspect('equal')
-            if opt.lower() == 'mid':
-                mid_cell = np.array(cav.shape['IC'])
-                end_cell_left = np.array(cav.shape['IC'])
-                end_cell_right = np.array(cav.shape['IC'])
-                beampipe = 'none'
-            elif opt.lower() == 'end':
-                mid_cell = np.array(cav.shape['IC'])
-                end_cell_left = np.array(cav.shape['IC'])
-                end_cell_right = np.array(cav.shape['OC'])
-                beampipe = 'right'
-            else:
-                mid_cell = np.array(cav.shape['IC'])
-                end_cell_left = np.array(cav.shape['OC'])
-                end_cell_right = np.array(cav.shape['OC_R'])
-                beampipe = 'both'
-
-            if cav.cell_parameterisation == 'flattop':
-                write_cavity_geometry_cli_flattop(mid_cell * 1e3, end_cell_left * 1e3, end_cell_right * 1e3,
-                                                  BP=beampipe, n_cell=1, ax=ax, scale=1, plot=True,
-                                                  dimension=True, lw=3, c='k')
-            else:
-                write_cavity_geometry_cli(mid_cell * 1e3, end_cell_left * 1e3, end_cell_right * 1e3,
-                                          BP=beampipe, n_cell=1, ax=ax, scale=1, plot=True,
-                                          dimension=True, lw=3, c='k')
-            ax.lines[-1].set_label(cav.name)
-            ax.legend(loc='upper right')
-
-            x_label = r"$z$ [mm]"
-            y_label = r"$r$ [mm]"
-            ax.set_xlabel(x_label)
-            ax.set_ylabel(y_label)
-            min_x.append(min(ax.lines[-1].get_xdata()))
-            min_y.append(min(ax.lines[-1].get_ydata()))
-            max_x.append(max(ax.lines[-1].get_xdata()))
-            max_y.append(max(ax.lines[-1].get_ydata()))
-
-            ax.set_ylim(0)
-
-        # save plots
-        fname = [cav.name for cav in self.cavities_list]
-        fname = '_'.join(fname)
-
-        self.save_all_plots(f"{fname}_dimension.png")
-
-        # fig.show()
+            for cav in self.cavities_list:
+                ax = axs[cav.name]
+                view = self._cell_view(cav, opt, pipes=False)
+                profile = view.profile()
+                if profile is None:
+                    error(f"plot_cavities_contour_dimension: '{cav.name}' has a "
+                          f"degenerate geometry; its panel is left empty.")
+                    continue
+                pts = np.asarray(profile.contour_points(3e-4), dtype=float) * 1e3
+                z_shift = 0.5 * (pts[:, 0].min() + pts[:, 0].max())
+                ax.plot(pts[:, 0] - z_shift, pts[:, 1], c='k', lw=2, label=cav.name)
+                halves = self._cell_halves(cav, opt)
+                if halves is not None:
+                    left, right = (np.asarray(h, dtype=float)[:7] for h in halves[:2])
+                    _mark_half_axes(ax, left, pts[:, 0].min() - z_shift, +1)
+                    if not np.allclose(left, right):
+                        _mark_half_axes(ax, right, pts[:, 0].max() - z_shift, -1)
+                ax.set_aspect('equal')
+                ax.set_ylim(0)
+                ax.set_xlabel('$z$ [mm]')
+                ax.set_ylabel('$r$ [mm]')
+                ax.legend(loc='upper right')
+        self.save_all_plots(f"{'_'.join(names)}_dimension.png")
+        _maybe_show(show)
+        return axs
 
     def plot_axis_fields(self):
         """

@@ -1,5 +1,6 @@
 """The house plotting style and the dispersion axis labelling — pure functions,
 no solver needed."""
+import matplotlib as mpl
 import matplotlib.colors as mcolors
 import pytest
 
@@ -122,3 +123,20 @@ def test_phase_advances_span_zero_to_pi():
     assert labels[0] == r'$0$' and labels[-1] == r'$\pi$'
     assert labels[4] == r'$\dfrac{\pi}{2}$'          # q=4 of 8 -> pi/2
     assert Cavity._phase_advances(1)[1] == [r'$\pi$']   # single cell -> pi-mode
+
+
+def test_house_style_keeps_the_interactive_mode_a_backend_sets_inside_it():
+    """A notebook backend switches interactive mode on when the first figure of a
+    session is made. When that happened inside house_style, leaving the context
+    restored interactive=False, and from then on figures only appeared on an
+    explicit plt.show(). The style itself is still restored."""
+    was_interactive = mpl.is_interactive()
+    size = mpl.rcParams['font.size']
+    try:
+        mpl.interactive(False)
+        with house_style():
+            mpl.interactive(True)            # what the backend does on its first figure
+        assert mpl.is_interactive()
+        assert mpl.rcParams['font.size'] == size
+    finally:
+        mpl.interactive(was_interactive)

@@ -27,8 +27,8 @@ the object you are about to run:
   ``study.wakefield.config_sample``, ``study.optimisation.config_sample``.
 - ``cav.config_sample(kind)``, or ``cav.cfg_sample(kind)``, prints the default for
   *kind* — ``'eigenmode'``, ``'wakefield'``, ``'tune'``, ``'multipacting'``,
-  ``'uq'`` or ``'optimisation'`` — and returns it. ``study.config_sample(kind)``
-  does the same and needs no cavity in the study.
+  ``'fds'``, ``'uq'`` or ``'optimisation'`` — and returns it.
+  ``study.config_sample(kind)`` does the same and needs no cavity in the study.
 - ``cav.<solver>.config`` is different: it is the *saved* config of a run that has
   already happened.
 
@@ -56,7 +56,8 @@ Units
 
 Not every length is in the same unit. Geometry and mesh sizes are in millimetres,
 while lengths along the beam line that a solver adds (beam pipes, the wake, the PML)
-are in metres:
+are in metres. The one geometry in metres is the RF gun's (see
+:ref:`geometry-rfgun`):
 
 .. list-table::
    :header-rows: 1
@@ -69,15 +70,25 @@ are in metres:
        UQ ``delta`` (additive)
      - mm
      - cavity definitions, optimisation, UQ
+   * - RF-gun lengths and radii (``y1``, ``R6``, ``L7``, …), and the ``bounds``
+       and UQ ``delta`` of those variables
+     - m
+     - RF gun
+   * - RF-gun angles (``T2``, ``T9``, ``T10``)
+     - rad
+     - RF gun
    * - ``mesh_config['h']``, ``pec_maxh``
      - mm
-     - eigenmode, multipacting
+     - eigenmode, multipacting, frequency domain (``h``)
+   * - ``beam['test_radius']``
+     - mm
+     - frequency domain
    * - ``bunch_length``, operating-point ``'sigma [mm]'``
      - mm
      - wakefield
    * - ``beampipe_length``
      - m
-     - eigenmode, wakefield
+     - eigenmode, wakefield, frequency domain
    * - ``wakelength``, ``mesh_config['DDR']`` / ``['DDZ']``
      - m
      - wakefield
@@ -90,6 +101,9 @@ are in metres:
    * - ``freqs``, ``tol``
      - MHz
      - tuning
+   * - ``frequencies``
+     - MHz
+     - frequency domain
    * - ``epks``
      - V/m
      - multipacting
@@ -119,6 +133,7 @@ before it merges the defaults in, so either works:
   ``parameters`` + ``cell_types`` pair becomes ``cell_type``
 - eigenmode: ``nmodes`` is ``n_modes``
 - optimisation: ``no_of_generations`` is ``no_of_generation``
+- frequency domain: ``freqs`` is ``frequencies``
 - every ``run()``: ``overwrite`` is ``force``
 
 Giving both spellings with different values raises an error. Any other key a run
@@ -142,6 +157,8 @@ These appear in several configs:
 ``uq_config``
    *(dict, default None)* Nest this inside an eigenmode / wakefield / tune config to
    turn a single run into an uncertainty sweep — see :ref:`config-uq`.
+
+.. _config-eigenmode:
 
 Eigenmode — ``cav.eigenmode.run`` / ``study.run_eigenmode``
 -----------------------------------------------------------
@@ -212,7 +229,7 @@ Eigenmode — ``cav.eigenmode.run`` / ``study.run_eigenmode``
    checked mode is below this. At 1e-8 frequencies are converged to about 1e-13 and
    the fields, and every figure of merit computed from them, to about 3e-7: below the
    discretisation error of any practical mesh. A looser value is faster; see
-   :doc:`examples/convergence/index` for what each value buys. Round-off sets a floor
+   :doc:`examples/convergence/solver_settings` for what each value buys. Round-off sets a floor
    under the residual, and on meshes with very small elements near the axis that floor
    can lie above 1e-8. The eigensolver then stops once the residual stops falling. It
    warns only if the floor is above 1e-5.
@@ -239,6 +256,8 @@ Eigenmode — ``cav.eigenmode.run`` / ``study.run_eigenmode``
 ``normalization_length``
    *(float, default None)* Active length for the accelerating-voltage normalisation;
    elliptical cavities take it from ``L_m`` automatically.
+
+.. _config-wakefield:
 
 Wakefield — ``cav.wakefield.run`` / ``study.run_wakefield``
 -----------------------------------------------------------
@@ -276,6 +295,58 @@ Wakefield — ``cav.wakefield.run`` / ``study.run_wakefield``
    ``DDZ_SIG`` above — it has no NGSolve mesh to refine, so the eigenmode ``adaptive`` /
    ``h`` / ``p`` keys are ignored there. This is a backend boundary, not a limitation of a
    particular geometry.
+
+.. _config-fds:
+
+Frequency domain — ``cav.fds.run``
+----------------------------------
+
+See :doc:`frequency_domain` for the stages (``run``, ``reduce``, ``concatenate``) and
+their outputs.
+
+``frequencies``
+   *(list, required)* ``[f_min, f_max, n]`` in MHz, or a list of frequencies [MHz].
+   ``freqs`` is accepted too.
+``polarisation``
+   *(str | int | list, default* ``'monopole'`` *)* The azimuthal order(s), as for the
+   eigenmode solver. The monopole gives the longitudinal impedance, the dipole the
+   transverse one.
+``n_port_modes``
+   *(int | dict, default 3)* Pipe modes carried at each port, per family:
+   ``3`` carries three TM and three TE modes; ``{'TM': n, 'TE': n}`` sets them
+   separately. Every mode that propagates below the highest frequency must be
+   carried; the solver warns when one is not.
+``beam``
+   *(None | True | dict, default None)* Adds the beam, for the generalised matrices
+   and the beam coupling impedance: ``True``, or ``{'beta': 1, 'reference': 'auto',
+   'test_radius': None}`` with ``test_radius`` in mm.
+``mesh_config``
+   *(dict, default* ``{'h': 20, 'p': 3}`` *)* Largest element size ``h`` [mm] and
+   polynomial order ``p``, as for the eigenmode solver.
+``beampipe_length``
+   *(float, default None)* Pipe length [m] at each open end. ``None`` uses the
+   model's own default.
+``materials``
+   *(dict, default None)* Overrides the properties of regions declared with
+   ``cav.add_dielectric()``, as for the eigenmode solver. A loss tangent makes the
+   matrices complex.
+``strategy``
+   *(str, default* ``'glued'`` *)* For an ``Assembly``: ``'glued'`` meshes the whole
+   line as one model; ``'coupled'`` solves each element on its own, to be reduced and
+   joined through its port modes.
+``store_snapshots``
+   *(bool, default False)* Keeps every solution of the sweep, so that ``reduce()``
+   uses them instead of solving at its own frequencies.
+``reduce``
+   *(dict, default None)* ``{'tol': 1e-8, 'n_snapshots': 12}`` reduces (and, for
+   ``strategy='coupled'``, joins) right after the sweep.
+``direct_solver``
+   *(str, default* ``'sparsecholesky'`` *)* The sparse direct solver used at every
+   frequency, as for the eigenmode solver.
+``progress``
+   *(bool, default True)* Progress bar over the frequencies.
+
+.. _config-tune:
 
 Tuning — ``cav.tune.run`` / ``study.run_tune``
 ----------------------------------------------
@@ -344,18 +415,21 @@ Nest inside an eigenmode / wakefield / tune config to sweep the uncertain geomet
    *(list of str)* Geometry variables to perturb, in that model's own names
    (``['Req', 'Ri']`` for elliptical, ``['p2_r']`` for spline, …).
 ``delta``
-   *(list of float)* Perturbation magnitude per variable. By default this is an
-   additive perturbation in millimetres (``perturbation_mode`` defaults to
-   ``['add', delta]``), *not* a fraction — ``delta=0.3`` is ±0.3 mm. A perturbation
-   far below the solver's numerical resolution leaves the result unchanged.
+   *(list of float)* The spread of each variable, added to it in the variable's own
+   unit (mm; m for an RF gun), not a fraction: ``delta=0.3`` is a spread of 0.3 mm.
+   With a quadrature rule or ``['lhs', N]`` it is the half-width of a uniform spread,
+   ``x - delta`` to ``x + delta`` (standard deviation ``delta / sqrt(3)``); with
+   ``['normal', N]`` it is the standard deviation. A spread far below the solver's
+   numerical resolution leaves the result unchanged.
 ``perturbation_mode``
-   *(list, default* ``['add', delta]`` *)* ``['add', d]`` → ``x + d`` (absolute, mm);
-   ``['mul', d]`` → ``x * (1 + d)`` (relative fraction).
+   *(str, default* ``'add'`` *)* ``'add'`` → ``x + d`` (in the variable's unit);
+   ``'mul'`` → ``x * (1 + d)`` (``d`` a fraction). ``['add', d]`` or ``['mul', d]``
+   gives the spread here instead of in ``delta``.
 ``method``
-   *(list)* The design: ``['Quadrature', 'Stroud3']`` (default) or ``'Stroud5'``,
-   a Gaussian Monte-Carlo ``['normal', N]``, or Latin-hypercube ``['lhs', N]``.
-``distribution``
-   *(str)* ``'gaussian'`` (``delta`` = std) or ``'uniform'`` (``delta`` = half-width).
+   *(list)* How the perturbed shapes are chosen: ``['Quadrature', 'Stroud3']``
+   (default) or ``'Stroud5'``, Monte Carlo with a normal spread ``['normal', N]``, or
+   Latin hypercube ``['lhs', N]``. The method sets the distribution; there is no
+   separate ``distribution`` key (a config that sets one is told it is not read).
 ``cell_complexity``
    *(str, default* ``'simplecell'`` *)* ``'simplecell'`` perturbs the mid/end-cell
    groups; ``'multicell'`` makes every half-cell an independent random variable
@@ -363,8 +437,12 @@ Nest inside an eigenmode / wakefield / tune config to sweep the uncertain geomet
 ``independent_half_cells``
    *(bool, default False)* Multicell only: perturb every half-cell independently then
    weld (average) the shared seams — the WEPB015 before/after-continuity workflow.
+``cell``
+   *(default* ``'all'`` *)* Simplecell eigenmode and wakefield UQ: ``'all'`` varies each
+   variable in every cell type separately (``'A'`` -> ``A_m``, ``A_el``, ``A_er``); any
+   other value takes the variables exactly as named (``['A_m']``).
 ``cell_type``
-   *(str, default* ``'mid-cell'`` *)* Simplecell only: which cell block to perturb.
+   *(str, default* ``'mid-cell'`` *)* Robust tuning: the cell type whose variables vary.
 ``objectives``
    *(list)* The QOIs to gather: ``'pol:qoi'`` for eigenmode (``'monopole:R/Q [Ohm]'``),
    or ``['min', 'ZL', [lo, hi]]`` / ``['min', 'ZT', ...]`` for wakefield impedance
@@ -372,6 +450,8 @@ Nest inside an eigenmode / wakefield / tune config to sweep the uncertain geomet
 ``tune_config``
    *(dict, default None)* Re-tune each perturbed variant to a target frequency before
    measuring, so only the *shape* varies at fixed frequency (the paper workflow).
+
+.. _config-optimisation:
 
 Optimisation — ``study.run_optimisation``
 ------------------------------------------

@@ -4,8 +4,7 @@ Geometry now lives in its own package, :mod:`cavsim2d.geometry`:
 
 - ``cavsim2d.geometry.tangency``          (alpha / tangent-point solvers)
 - ``cavsim2d.geometry.primitives``        (line and arc point sampling)
-- ``cavsim2d.geometry.plotting``          (matplotlib contour renderers)
-- ``cavsim2d.geometry.writers.gmsh``      (``.geo`` writers)
+- ``cavsim2d.geometry.writers.gmsh``      (``.geo`` entity primitives)
 - ``cavsim2d.geometry.writers.multipac``  (Multipac exporters)
 - ``cavsim2d.geometry.writers.cst``       (CST parameter export)
 
@@ -22,7 +21,6 @@ the specific module instead.
 from cavsim2d.constants import *
 from cavsim2d.geometry.tangency import *
 from cavsim2d.geometry.primitives import *
-from cavsim2d.geometry.plotting import *
 from cavsim2d.geometry.writers.gmsh import *
 from cavsim2d.geometry.writers.multipac import *
 from cavsim2d.geometry.writers.cst import *

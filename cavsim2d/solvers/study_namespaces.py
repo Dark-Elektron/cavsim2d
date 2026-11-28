@@ -1,4 +1,5 @@
 """The study-level namespaces, ``study.eigenmode`` and ``study.wakefield``."""
+from __future__ import annotations
 import warnings
 from cavsim2d.utils.printing import CavsimWarning, error, info
 import pandas as pd
@@ -68,7 +69,7 @@ class StudyEigenmode(_ConfigSampleMixin, _StudyNamespace):
 
     _config_kind = 'eigenmode'
 
-    def run(self, eigenmode_config=None, **kwargs):
+    def run(self, eigenmode_config: dict | None = None, **kwargs) -> StudyEigenmode:
         """Run the eigenmode solve for every cavity (same as ``study.run_eigenmode``);
         returns this namespace, so ``study.eigenmode.run(cfg).qois_df`` works."""
         return self.study.run_eigenmode(eigenmode_config, **kwargs)
@@ -186,7 +187,7 @@ class StudyWakefield(_ConfigSampleMixin, _StudyNamespace):
 
     _config_kind = 'wakefield'
 
-    def run(self, wakefield_config=None, **kwargs):
+    def run(self, wakefield_config: dict | None = None, **kwargs) -> StudyWakefield:
         """Run the wakefield solve for every cavity (same as ``study.run_wakefield``);
         returns this namespace."""
         return self.study.run_wakefield(wakefield_config, **kwargs)

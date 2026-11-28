@@ -1,11 +1,17 @@
 """Optimisation smoke test: a tiny 1-generation run produces history and
 Pareto-front artefacts via the solver-object API."""
+import warnings
+
+import pandas as pd
 import pytest
 
 pytest.importorskip("ngsolve")
 pytest.importorskip("gmsh")
 
-from cavsim2d import Study
+from cavsim2d import EllipticalCavity, SplineCavity, Study
+from cavsim2d.analysis.optimisation import _resolve_opt_columns
+from cavsim2d.constants import LABELS
+from cavsim2d.solvers.optimisation_solver import OptimisationSolver
 
 
 def test_optimisation_small_run(project_dir):
@@ -108,7 +114,6 @@ def test_end_cell_alias_ties_both_ends(tmp_path):
     tune variable 'L_e' resolves to L_el (the tuner mirrors it into L_er). Fast:
     resolution + spawn only, no solve."""
     import numpy as np
-    import pandas as pd
     from cavsim2d import EllipticalCavity
     from cavsim2d.processes.tune import _resolve_suffixed_var
     from cavsim2d.analysis.optimisation import _resolve_opt_columns
@@ -203,3 +208,110 @@ def test_robust_optimisation_ranks_by_uq_objective(project_dir):
     # nothing, the exact failure the fixes address)
     assert any(c.startswith('E[') for c in hist.columns)
     assert any(c.startswith('std[') for c in hist.columns)
+
+
+def test_optimisation_solves_candidates_without_an_eigenmode_config(project_dir):
+    """Eigenmode objectives need an eigenmode solve of every candidate. With no
+    eigenmode_config (the documented minimal config) none was run, and the search
+    ended in "none survived", blaming degenerate geometries."""
+    cavs = Study(project_dir)
+    cell = [42, 42, 12, 19, 35, 57.7, 103.353]
+    cavs.add_cavity([EllipticalCavity(1, cell, beampipe='none')], ['C'])
+    cavs.run_optimisation({
+        'initial_points': 2,
+        'no_of_generation': 1,
+        'method': {'LHS': {'seed': 5}},
+        'bounds': {'A': [40, 46], 'B': [40, 46], 'a': [10, 14], 'b': [17, 21]},
+        'objectives': [['min', 'monopole:Epk/Eacc []'],
+                       ['min', 'monopole:Bpk/Eacc [mT/MV/m]']],
+        'tune_config': {'freqs': 1300.0, 'cell_type': {'mid-cell': 'Req'}},
+        'mutation_factor': 1, 'crossover_factor': 1, 'elites_for_crossover': 2,
+        'chaos_factor': 1,
+    })
+    opt = cavs.optimisation
+    assert not opt.history.empty
+    # every candidate is a different cell: its objectives and its tuned Req differ
+    # (a one-cell template used to make every candidate the template itself)
+    assert opt.history['monopole:Epk/Eacc []'].round(6).nunique() > 1
+    assert opt.history['Req'].round(6).nunique() > 1
+    # each candidate records its generation, which plot_history(color_by_gen=True)
+    # colours by (the saved history used to lose it)
+    assert 'generation' in opt.history.columns
+
+    # plot_pareto_history placed a figure-wide colorbar with tight_layout, which
+    # warned that the axes were incompatible with it.
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        _, axes = opt.plot_pareto_history(show=False)
+    assert not [w for w in caught if 'tight_layout' in str(w.message)]
+    # its axes carry the house labels, as every other plot's do, not column names
+    ax = next(iter(axes.values()))
+    assert ax.get_xlabel() == LABELS['Epk/Eacc []']
+    _, scatter = opt.plot_pareto(show=False)
+    assert scatter[0][0].get_xlabel() == LABELS['Epk/Eacc []']
+
+
+def test_a_dipole_objective_has_its_polarisation_solved(project_dir):
+    """Candidates were solved for the configured polarisation alone, the monopole by
+    default, so an objective on another polarisation found nothing to read and
+    every candidate was dropped ("none survived"). The polarisations the objectives
+    name are now solved too."""
+    cavs = Study(project_dir)
+    cell = [42, 42, 12, 19, 35, 57.7, 103.353]
+    cavs.add_cavity([EllipticalCavity(1, cell, beampipe='none')], ['C'])
+    mesh = {'mesh_config': {'h': 15, 'p': 2}}
+    cavs.run_optimisation({
+        'initial_points': 2, 'no_of_generation': 1, 'method': {'LHS': {'seed': 1}},
+        'bounds': {'A': [40, 44]},
+        'objectives': [['min', 'monopole:Epk/Eacc []'], ['max', 'dipole:R/Q [Ohm]']],
+        'tune_config': {'freqs': 1300.0, 'cell_type': {'mid-cell': 'Req'},
+                        'eigenmode_config': mesh},
+        'eigenmode_config': mesh,
+        'mutation_factor': 1, 'crossover_factor': 1, 'elites_for_crossover': 2,
+        'chaos_factor': 1,
+    })
+    history = cavs.optimisation.history
+    assert not history.empty
+    assert history['dipole:R/Q [Ohm]'].notna().all()
+
+
+def test_a_one_cell_template_moves_the_cell_it_is_built_from(project_dir):
+    """A single elliptical cell is built from its two end halves, so a bare bound
+    such as 'A' must drive A_el and A_er too. Resolved to A_m alone it changed
+    nothing, and every candidate of a one-cell optimisation was the template."""
+    one = EllipticalCavity(1, [42, 42, 12, 19, 35, 57.7, 103.353], beampipe='none')
+    assert _resolve_opt_columns('A', 'mid-cell', one) == ['A_m', 'A_el', 'A_er']
+    nine = EllipticalCavity(9, [42, 42, 12, 19, 35, 57.7, 103.353], beampipe='both')
+    assert _resolve_opt_columns('A', 'mid-cell', nine) == ['A_m']   # inner cells only
+
+    spawned = one.spawn(pd.DataFrame({'A_m': [45.0], 'A_el': [45.0], 'A_er': [45.0]},
+                                     index=['c0']), project_dir)
+    a = spawned.cavities_list[0].profile().contour_points(1e-3, skip=('AXI',))
+    b = one.profile().contour_points(1e-3, skip=('AXI',))
+    assert len(a) != len(b) or max(abs(p - q) for pa, pb in zip(a, b)
+                                   for p, q in zip(pa, pb)) > 1e-6
+
+
+def test_spawn_sets_a_variable_inside_a_parameter(project_dir):
+    """A spline's 'p3_r' is the r of control point p3, not a key of parameters.
+    spawn() wrote only parameter keys, so it dropped such columns and every spline
+    candidate was the template."""
+    geometry = {'p0': [0, 35], 'p1': [0, 70], 'p2': [30, 103],
+                'p3': [85, 103], 'p4': [115, 70], 'p5': [115, 35]}
+    template = SplineCavity({'geometry': dict(geometry)}, kind='Bezier')
+    spawned = template.spawn(pd.DataFrame({'p3_r': [110.0]}, index=['c0']), project_dir)
+    clone = spawned.cavities_list[0]
+    assert clone.get_tune_value('p3_r') == 110.0
+    assert clone.get_tune_value('p3_z') == 85.0
+    assert template.get_tune_value('p3_r') == 103.0      # the template is untouched
+
+
+def test_an_objective_is_labelled_like_its_figure_of_merit():
+    """Objective columns are drawn with the house label of their figure of merit; a
+    name the label map does not know is shown as it is."""
+    label = OptimisationSolver._display_label
+    assert label('monopole:Epk/Eacc []') == LABELS['Epk/Eacc []']
+    assert label('dipole:R/Q [Ohm]') == 'dipole ' + LABELS['R/Q [Ohm]']
+    for name in ('dipole:2:freq [MHz]', 'E[monopole:Epk/Eacc []] + 6*std[monopole:Epk/Eacc []]',
+                 'ZL [max(0.2<f<2.0)]'):
+        assert label(name) == name

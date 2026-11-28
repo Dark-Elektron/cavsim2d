@@ -154,4 +154,12 @@ class house_style:
         return self._ctx.__enter__()
 
     def __exit__(self, *exc):
-        return self._ctx.__exit__(*exc)
+        # Restore the style, but keep the interactive mode as it is now. When the
+        # first figure of a session is made in here, the notebook backend switches
+        # interactive mode on as it starts up; restoring the old value turned it off
+        # again, and from then on a figure appeared only on an explicit plt.show()
+        # (e.g. never after cav.plot(..., show=False)).
+        interactive = mpl.is_interactive()
+        result = self._ctx.__exit__(*exc)
+        mpl.interactive(interactive)
+        return result

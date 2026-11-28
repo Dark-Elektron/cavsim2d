@@ -1,5 +1,7 @@
+from __future__ import annotations
+import copy
 import re
-from abc import ABC, abstractmethod
+from abc import ABC
 from pathlib import Path
 from cavsim2d.geometry.tangency import update_alpha
 from cavsim2d.processes.uq import ngsolve_mevp
@@ -15,6 +17,7 @@ from cavsim2d.processes.tune import last_stage_result
 from cavsim2d.solvers.eigenmode_result import pol_name, pol_number, monopole_dir
 from cavsim2d.solvers.solver_objects import (TuneSolver, EigenmodeSolver, WakefieldSolver,
                                              MultipactingSolver, config_sample)
+from cavsim2d.solvers.fds_solver import FrequencyDomainSolver
 from cavsim2d.utils.integrity import (describe_change, geometry_fingerprint,
                                       is_cavity_workspace, stale_units, warn_if_stale)
 from cavsim2d.data_module.operating_points import bunch_lengths, bunch_tag
@@ -133,6 +136,7 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
         self._eigenmode_solver = None
         self._wakefield_solver = None
         self._multipacting_solver = None
+        self._fds_solver = None
         self._tuned_cavity = None
 
         self.Ez_0_abs = {'z(0, 0)': [], '|Ez(0, 0)|': []}
@@ -147,7 +151,9 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
         self.uq_hom_results = None
         self.uq_fm_results = None
         self.mesh = None
-        self.shape = None
+        # The tuner records its target here (shape['FREQ']), so a model that
+        # describes itself only through `parameters` and `profile()` still works.
+        self.shape = {}
 
         # plot_label: default to `name` if not provided
         self.name = name
@@ -178,6 +184,12 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
         #  2) Choose initialisation path: “from file” or “from dimensions”
         # ───────────────────────────────────────────────────────────────────────────────────────────
         self.parameters = {}
+        # A custom model that sets nothing else still has a cell count and an end
+        # condition, which the solvers read. Built-in models set their own after
+        # this (some pass other values positionally here, hence the type checks).
+        is_count = isinstance(n_cells, (int, np.integer)) and not isinstance(n_cells, bool)
+        self.n_cells = int(n_cells) if is_count else 1
+        self.beampipe = beampipe if isinstance(beampipe, str) else 'none'
 
     # ─── Results folder ───────────────────────────────────────────────────
     # A tuned cavity lives in <parent>/tuned/ but keeps its parent's name and
@@ -293,6 +305,14 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
         if self._multipacting_solver is None:
             self._multipacting_solver = MultipactingSolver(self)
         return self._multipacting_solver
+
+    @property
+    def fds(self):
+        """FrequencyDomainSolver object for this cavity: ports, Z/S/Y and the
+        generalised matrices, reduced and joined models, beam impedance."""
+        if getattr(self, '_fds_solver', None) is None:
+            self._fds_solver = FrequencyDomainSolver(self)
+        return self._fds_solver
 
     # ─── Results, read through the solver namespaces ──────────────────────
     # These were plain attributes that only run_eigenmode()/run_wakefield() and
@@ -661,17 +681,29 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
         return clone
 
 
-    @abstractmethod
-    def create(self):
-        # If a geometry file is provided, skip dimension‐based setup:
-        if self.geo_filepath:
-            # make directory paths — flat structure, no Cavities/ subfolder
-            self.self_dir = str(Path(self.projectDir) / self.name)
-            geo_dir = Path(self.self_dir) / 'geometry'
-            geo_dir.mkdir(parents=True, exist_ok=True)
+    def create(self, n_cells=None, beampipe=None, mode=None):
+        """Provision this cavity's folder and record its geometry.
 
-            self._init_from_geo(self.geo_filepath, str(Path(self.self_dir) / 'geometry'))
+        The default suits a model that describes its wall with :meth:`profile`:
+        the solvers mesh the profile directly, so no geometry file is written,
+        and the parameters are recorded in ``geometry/`` so that later runs can
+        tell whether cached results still match. A cavity built from a geometry
+        file (``geo_filepath``) loads that file instead. Models that write their
+        own geometry file override this.
+        """
+        if not self.projectDir:
+            return
+        self.self_dir = str(Path(self.projectDir) / self.name)
+        geo_dir = Path(self.self_dir) / 'geometry'
+        geo_dir.mkdir(parents=True, exist_ok=True)
+        self.uq_dir = str(Path(self.self_dir) / 'uq')
+
+        if self.geo_filepath and not hasattr(self, 'profile'):
+            self._init_from_geo(self.geo_filepath, str(geo_dir))
             self.get_geometric_parameters()
+            return
+        self.geo_filepath = None
+        self._write_geometry_snapshot()
 
     def _init_from_geo(self, filepath, output_filepath, kind='geo'):
         """
@@ -699,8 +731,12 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
             self._dielectrics = []
         return self._dielectrics
 
-    def add_dielectric(self, material, eps_r, *, tan_delta=0.0, z=None, r=None,
-                       points=None, maxh=None, color=(1.0, 1.0, 0.0)):
+    def add_dielectric(self, material: str, eps_r: float, *, tan_delta: float = 0.0,
+                       z: tuple[float, float] | None = None,
+                       r: tuple[float, float] | None = None,
+                       points: list[tuple[float, float]] | None = None,
+                       maxh: float | None = None,
+                       color: tuple[float, float, float] = (1.0, 1.0, 0.0)) -> Cavity:
         """Fill part of the cavity with a dielectric.
 
         Two shapes. ``z``/``r`` give an axisymmetric **rectangular ring** in the
@@ -1057,17 +1093,13 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
         self.color = color
 
     def set_parameterisation(self, cell_parameterisation):
-        """
-        Set cavity name
+        """Set the cell parameterisation.
 
         Parameters
         ----------
-        name: str
-            Name of cavity
-
-        Returns
-        -------
-
+        cell_parameterisation : str
+            How the cell is parameterised, e.g. ``'simplecell'`` or
+            ``'flattop'``.
         """
         self.cell_parameterisation = cell_parameterisation
         self._set_shape_key('CELL PARAMETERISATION', cell_parameterisation)
@@ -1192,7 +1224,7 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
     # per-cavity solvers (cav.eigenmode/tune/wakefield) write there. save()/load()
     # relocate or reopen it.
 
-    def set_workspace(self, folder):
+    def set_workspace(self, folder: str | os.PathLike) -> Cavity:
         """Use *folder* as this cavity's results directory and write its geometry.
 
         This is what ``Study.add_cavity`` does under the hood; call it directly to
@@ -1236,7 +1268,7 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
             self._attach(os.path.join(os.getcwd(), self.name))
         return self.self_dir
 
-    def save(self, folder, overwrite=False):
+    def save(self, folder: str | os.PathLike, overwrite: bool = False) -> Cavity:
         """Copy this cavity's workspace (geometry + all results) to *folder* and
         continue writing there. Persists a standalone run to a chosen location.
 
@@ -1259,7 +1291,7 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
         self.set_workspace(dst)
         return self
 
-    def load(self, folder):
+    def load(self, folder: str | os.PathLike) -> Cavity:
         """Reopen a previously-saved cavity workspace: point this cavity at
         *folder* so ``cav.eigenmode.qois`` etc. read the results already there.
         Warns when those results were computed for a different geometry than
@@ -1360,18 +1392,31 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
         return pd.concat([relative_errors, df[carried]], axis=1)
 
     def run_eigenmode(self, solver='ngsolve', freq_shift=0, boundary_cond=None, subdir='', uq_config=None):
-        """
-        Run eigenmode analysis on cavity
+        """Solve this cavity's eigenmodes: an older call form of ``cav.eigenmode.run``.
 
-        Parameters ---------- solver: {'SLANS', 'NGSolve'} Solver to be used. Native solver is still under
-        development. Results are not as accurate as that of SLANS. freq_shift: Frequency shift. Eigenmode solver
-        searches for eigenfrequencies around this value boundary_cond: int Boundary condition of left and right
-        cell/beampipe ends subdir: str Sub directory to save results to uq_config: None | dict Provides inputs
-        required for uncertainty quantification. Default is None and disables uncertainty quantification.
+        Prefer ``cav.eigenmode.run(eigenmode_config)``, which documents every
+        setting. This form builds that config from its keyword arguments and
+        solves the monopole unless the config names other polarisations.
+
+        Parameters
+        ----------
+        solver : dict or str
+            A complete ``eigenmode_config`` dict, passed on as it is. Any other
+            value is ignored: NGSolve is the only eigenmode solver.
+        freq_shift : float
+            Frequency shift [MHz] for the shift-invert eigensolver
+            (``'f_shift'``).
+        boundary_cond : str
+            End boundary conditions, e.g. ``'mm'`` (``'boundary_conditions'``).
+        subdir : str
+            Ignored; kept so that older calls still work.
+        uq_config : dict
+            Uncertainty-quantification settings (``'uq_config'``).
 
         Returns
         -------
-
+        EigenmodeSolver
+            The eigenmode namespace, ``cav.eigenmode``.
         """
 
         # Delegate to the modern solver-object pipeline (works for every
@@ -1406,41 +1451,41 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
 
     def run_wakefield(self, MROT=2, MT=10, wakelength=50, bunch_length=25,
                       DDR_SIG=0.1, DDZ_SIG=0.1, WG_M=None, marker='', operating_points=None, solver='ABCI'):
-        """
-        Run wakefield analysis on cavity
+        """Run the ABCI wakefield analysis: an older call form of ``cav.wakefield.run``.
+
+        Prefer ``cav.wakefield.run(wakefield_config)``, which documents every
+        setting. This form builds that config from its keyword arguments.
 
         Parameters
         ----------
-        MROT: {0, 1}
-            Polarisation 0 for longitudinal polarization and 1 for transversal polarization
-        MT: int
-            Number of time steps it takes for a beam to move from one mesh cell to the other
-        wakelength:
-            Wakelength to be analysed
-        bunch_length: float
-            Length of the bunch
-        DDR_SIG: float
-            Mesh to bunch length ration in the r axis
-        DDZ_SIG: float
-            Mesh to bunch length ration in the z axis
-        WG_M:
-            For module simulation. Specifies the length of the beampipe between two cavities.
-        marker: str
-            Marker for the cavities. Adds this to the cavity name specified in a shape space json file
-        wp_dict: dict
-            Python dictionary containing relevant parameters for the wakefield analysis for a specific operating point
-        solver: {'ABCI'}
-            Only one solver is currently available
+        MROT : int or dict
+            Beam mode: 0 longitudinal, 1 transverse, 2 both. A complete
+            ``wakefield_config`` dict is passed on as it is, and the other
+            arguments except *operating_points* are then ignored.
+        MT : int
+            ABCI time steps per mesh cell.
+        wakelength : float
+            Wake length to compute [m].
+        bunch_length : float
+            RMS bunch length [mm].
+        DDR_SIG : float
+            Radial mesh step as a fraction of the bunch length.
+        DDZ_SIG : float
+            Axial mesh step as a fraction of the bunch length.
+        WG_M : float
+            Ignored; kept so that older calls still work.
+        marker : str
+            Ignored; kept so that older calls still work.
+        operating_points : dict
+            Machine and beam parameters for the derived power and HOM quantities
+            (``'operating_points'``).
+        solver : str
+            Ignored: ABCI is the only wakefield solver.
 
         Returns
         -------
-        :param MROT:
-        :param wakelength:
-        :param WG_M:
-        :param marker:
-        :param solver:
-        :param operating_points:
-
+        WakefieldSolver
+            The wakefield namespace, ``cav.wakefield``.
         """
 
         # Delegate to the modern solver-object pipeline. ``MROT`` may be passed
@@ -1464,7 +1509,7 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
             error("Could not find the wakefield results. Please rerun wakefield analysis.")
         return self.wakefield
 
-    def run_tune(self, tune_config=None, **kwargs):
+    def run_tune(self, tune_config: dict | None = None, **kwargs) -> TuneSolver:
         """Tune this cavity: the same as ``cav.tune.run(...)``, which documents the
         settings. The tuned geometry becomes ``cav.tuned``; this cavity is not
         changed."""
@@ -1947,13 +1992,26 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
         spawn = Study(folder, _skip_project_init=True)
         os.makedirs(folder, exist_ok=True)
 
+        tune_names = self.tune_variables()
         for key, row in difference.iterrows():
-            params = dict(self.parameters)
+            # A deep copy: a parameter can be a list (a spline's control point), and
+            # the clone must not share it with this cavity.
+            params = copy.deepcopy(dict(self.parameters))
+            via_accessor = []
             for k, v in row.items():
-                for slot in self._row_slots(k):
+                slots = self._row_slots(k)
+                for slot in slots:
                     params[slot] = v
+                if not slots and k in tune_names:
+                    via_accessor.append((k, v))
 
             scav = self._carry_layout_to(self._carry_dielectrics_to(self.rebuild(params)))
+            # A variable that lives inside a parameter rather than being one (a
+            # spline's 'p3_r' is the r of control point p3) goes through the
+            # model's accessor. spawn() used to drop such columns, so every
+            # candidate of a spline optimisation was the template itself.
+            for k, v in via_accessor:
+                scav.set_tune_value(k, v)
             # Dielectric variables are not in `parameters`, so rebuild() cannot
             # carry them; overlay them onto the clone's own regions.
             for k, v in row.items():

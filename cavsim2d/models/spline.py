@@ -1,3 +1,4 @@
+from __future__ import annotations
 from cavsim2d.models.base import Cavity
 from cavsim2d.geometry import Profile
 from cavsim2d.geometry.tangency import tangent_coords
@@ -13,7 +14,8 @@ class SplineCavity(Cavity):
     # triangle. Accept it as an alias for 'Bezier' rather than silently mis-meshing.
     _KIND_ALIASES = {'bspline': 'bspline', 'bezier': 'bezier', 'berzier': 'bezier'}
 
-    def __init__(self, shape, name='SplineCavity', kind='Bezier'):
+    def __init__(self, shape: dict, name: str = 'SplineCavity',
+                 kind: str = 'Bezier') -> None:
         """A cavity whose wall is a spline through control points.
 
         Parameters
@@ -290,31 +292,18 @@ class SplineCavity(Cavity):
         return self._chained(prof)
 
     def write_geometry(self, parameters, n_cells=1, beampipe='none', write=None):
-        """
-        Plot cavity geometry
+        """Write the cavity's contour as a gmsh ``.geo`` file.
 
         Parameters
         ----------
-        tangent_check
-        bc
-        ax
-        ignore_degenerate
-        IC: list, ndarray
-            Inner Cell geometric parameters list
-        OC: list, ndarray
-            Left outer Cell geometric parameters list
-        OC_R: list, ndarray
-            Right outer Cell geometric parameters list
-        BP: str {"left", "right", "both", "none"}
-            Specify if beam pipe is on one or both ends or at no end at all
-        n_cell: int
-            Number of cavity cells
-        scale: float
-            Scale of the cavity geometry
-
-        Returns
-        -------
-
+        parameters : dict
+            Control points, ``{name: [z, r]}`` [mm].
+        n_cells : int
+            Number of cells.
+        beampipe : str
+            Beam pipes: ``'left'``, ``'right'``, ``'both'`` or ``'none'``.
+        write : str, optional
+            Path of the ``.geo`` file (a ``.n`` suffix is changed to ``.geo``).
         """
 
         parameters = np.array(list(parameters.values()))*1e-3
@@ -383,31 +372,34 @@ class SplineCavity(Cavity):
     def write_quarter_geometry(self, parameters, bp='none', bc=None, tangent_check=False,
                                           ignore_degenerate=False, plot=False, write=None, dimension=False,
                                           contour=False, **kwargs):
-        """
-        Plot cavity geometry
+        """Write one half-cell, iris to equator, as a gmsh ``.geo`` file.
+
+        The elliptical cell writer, for a spline cavity's tuning: *parameters*
+        carries the suffixed elliptical set (``A_m`` ... ``Req_er``) [mm].
 
         Parameters
         ----------
-        tangent_check
-        bc
-        ax
-        ignore_degenerate
-        IC: list, ndarray
-            Inner Cell geometric parameters list
-        OC: list, ndarray
-            Left outer Cell geometric parameters list
-        OC_R: list, ndarray
-            Right outer Cell geometric parameters list
-        BP: str {"left", "right", "both", "none"}
-            Specify if beam pipe is on one or both ends or at no end at all
-        n_cell: int
-            Number of cavity cells
-        scale: float
-            Scale of the cavity geometry
-
-        Returns
-        -------
-
+        parameters : dict
+            Suffixed cell parameters [mm]: the ``_m`` set, or ``_el`` / ``_er``
+            for an end cell.
+        bp : str
+            ``'none'`` (the mid cell, the default), ``'left'`` or ``'right'``.
+        bc : bool, optional
+            Not applied; kept for older calls.
+        tangent_check : bool
+            Passed to the tangent-line solver, which then checks its solution.
+        ignore_degenerate : bool
+            Write the file even when the iris and equator ellipses have no common
+            tangent line; by default such a parameter set is reported and nothing
+            is written.
+        plot : bool
+            Not applied; kept for older calls.
+        write : str, optional
+            Path of the ``.geo`` file (a ``.n`` suffix is changed to ``.geo``).
+        dimension, contour : bool
+            Shorten the beam pipe to ``L``.
+        **kwargs
+            Ignored.
         """
 
         GEO = """

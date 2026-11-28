@@ -16,6 +16,7 @@ rides the existing dielectric path: the eigenmode solver adds it to the profile
 as a named material region at mesh time and applies the complex permittivity
 from ``eigenmode_config['materials']``.
 """
+from __future__ import annotations
 import os
 
 from cavsim2d.models.beampipe import Beampipe
@@ -73,11 +74,13 @@ class BLA(Beampipe):
     #: is how a model tells the generic clone/tune path it has no .geo writer.
     write_geometry = None
 
-    def __init__(self, R, L, absorber_length, absorber_thickness,
-                 eps_r=10.0, tan_delta=0.3, z_absorber=0.0,
-                 material='absorber', maxh=None, color=(0.8, 0.3, 0.2),
-                 ends='pmc', name='bla', plot_label=None,
-                 chain=1, spacing=None):
+    def __init__(self, R: float, L: float, absorber_length: float,
+                 absorber_thickness: float, eps_r: float = 10.0, tan_delta: float = 0.3,
+                 z_absorber: float = 0.0, material: str = 'absorber',
+                 maxh: float | None = None,
+                 color: tuple[float, float, float] = (0.8, 0.3, 0.2), ends: str = 'pmc',
+                 name: str = 'bla', plot_label: str | None = None, chain: int | dict = 1,
+                 spacing: float | None = None) -> None:
         super().__init__(R, L, ends=ends, name=name, plot_label=plot_label,
                          chain=chain, spacing=spacing)
         self.kind = 'bla'

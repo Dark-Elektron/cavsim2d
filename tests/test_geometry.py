@@ -1,14 +1,18 @@
 """Unit tests for the unified geometry Profile blueprint + native netgen mesh."""
 import os
+import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
 pytest.importorskip("ngsolve")
 pytest.importorskip("netgen")
 
+from ngsolve import CoefficientFunction, Integrate, Mesh
+
+from cavsim2d import EllipticalCavity, EllipticalCavityFlatTop, SplineCavity, Study
 from cavsim2d.geometry import Profile
 from cavsim2d.geometry.contours import quarter_cell_profile, DegenerateGeometry
-from cavsim2d.solvers.NGSolve.eigen_ngsolve import get_boundary_nodes
+from cavsim2d.solvers.NGSolve.eigen_ngsolve import NGSolveMEVP, get_boundary_nodes
 
 
 def test_profile_meshes_with_tagged_boundaries():
@@ -158,16 +162,19 @@ def test_geometry_package_is_the_single_home():
     """Geometry lives under cavsim2d.geometry; the old scattered modules are gone."""
     import importlib
     for mod in ('cavsim2d.geometry.profile', 'cavsim2d.geometry.tangency',
-                'cavsim2d.geometry.primitives', 'cavsim2d.geometry.plotting',
+                'cavsim2d.geometry.primitives',
                 'cavsim2d.geometry.writers.gmsh', 'cavsim2d.geometry.writers.multipac',
                 'cavsim2d.geometry.writers.cst'):
         assert importlib.import_module(mod) is not None
     # The legacy ABCI deck writer (writers.abci + analysis.wakefield.abci_code)
     # was removed — ABCI decks are now written natively by Cavity._write_abc.
+    # geometry.plotting traced the elliptical contour a second time to draw it;
+    # every geometry plot now draws the model's Profile.
     for gone in ('cavsim2d.utils.geometry', 'cavsim2d.analysis.wakefield.geometry',
                  'cavsim2d.analysis.wakefield.abci_geometry',
                  'cavsim2d.geometry.writers.abci',
-                 'cavsim2d.analysis.wakefield.abci_code'):
+                 'cavsim2d.analysis.wakefield.abci_code',
+                 'cavsim2d.geometry.plotting'):
         with pytest.raises(ModuleNotFoundError):
             importlib.import_module(gone)
 
@@ -175,7 +182,7 @@ def test_geometry_package_is_the_single_home():
 def test_shared_functions_still_reexports():
     """The compatibility shim keeps working for existing user scripts."""
     import cavsim2d.utils.shared_functions as sf
-    for name in ('tangent_coords', 'lineTo', 'arcTo', 'write_cavity_geometry_cli',
+    for name in ('tangent_coords', 'lineTo', 'arcTo', 'add_ellipse',
                  'writeCavityForMultipac', 'write_cst_paramters', 'perturb_geometry'):
         assert callable(getattr(sf, name)), name
 
@@ -878,3 +885,62 @@ def test_quarter_cell_profile_refuses_a_half_cell_with_no_tangent():
     cell = [v * 1e-3 for v in (42, 42, 12, 19, 35, 20.0, 103.35)]   # A + a > L
     with pytest.raises(DegenerateGeometry):
         quarter_cell_profile(cell)
+
+
+@pytest.mark.parametrize('cav', [
+    EllipticalCavityFlatTop(3, [42, 42, 12, 19, 35, 57.7, 103.353, 20],
+                            [42, 42, 12, 19, 35, 57.7, 103.353, 20],
+                            [42, 42, 12, 19, 35, 57.7, 103.353, 20], beampipe='both'),
+    SplineCavity({'geometry': {'p0': [0, 35], 'p1': [0, 70], 'p2': [30, 103],
+                               'p3': [85, 103], 'p4': [115, 70], 'p5': [115, 35]}}),
+], ids=['flat top', 'spline'])
+def test_profile_write_geo_round_trips_through_gmsh(cav, tmp_path):
+    """A .geo written from a profile meshes, through gmsh, to the same domain the
+    solver meshes from the profile itself: exact arcs and splines, same boundary
+    groups."""
+    prof = cav.profile()
+    path = prof.write_geo(str(tmp_path / 'geodata.geo'), cav.parameters)
+    _, ngmesh, bcs = NGSolveMEVP().load_geo(path, str(tmp_path), maxh=0.01)
+    for key, bc in bcs.items():
+        ngmesh.SetBCName(key - 1, bc)
+    from_geo = Mesh(ngmesh)
+    from_geo.Curve(3)
+    native = prof.mesh(maxh=0.01, order=3)
+    area = [Integrate(CoefficientFunction(1), m, order=8) for m in (native, from_geo)]
+    assert area[1] == pytest.approx(area[0], rel=1e-9)
+    assert set(from_geo.GetBoundaries()) == set(native.GetBoundaries()) == {'AXI', 'PEC', 'PMC'}
+
+
+def test_flattop_writes_its_geo(tmp_path):
+    """The flat top's .geo writer used to trace the contour and write nothing (its
+    to_csv was commented out); it now writes the profile."""
+    ft = [42, 42, 12, 19, 35, 57.7, 103.353, 20]
+    cav = EllipticalCavityFlatTop(2, ft, ft, ft, beampipe='both', name='ft')
+    cav.set_workspace(str(tmp_path / 'ft'))          # writes the geometry
+    text = open(cav.geo_filepath).read()
+    assert text.count('Ellipse(') == 8                 # two per half-cell
+    assert 'Physical Line("PEC")' in text and '//   l_m = 20.0' in text
+
+
+def test_single_cell_and_study_contour_plots_draw(tmp_path):
+    """The one-cell views and the study contour plots used to call a gmsh writer
+    that drew nothing: cav.plot(mid_cell=True) showed an empty figure and both
+    study plots raised IndexError on ax.lines[-1]."""
+    tesla = [42, 42, 12, 19, 35, 57.7, 103.353]
+    end = [40.34, 40.34, 10, 13.5, 39, 55.7251, 103.353]
+    cav = EllipticalCavity(3, tesla, end, end, beampipe='both', name='tesla')
+    for which in ('mid_cell', 'end_cell_left', 'end_cell_right'):
+        plt.close('all')
+        ax = cav.plot('geometry', show=False, **{which: True})
+        z = ax.lines[0].get_xdata()
+        assert z.max() - z.min() > 2 * 57.7 - 1e-6, which      # one cell, at least
+
+    study = Study(str(tmp_path / 'study'))
+    study.add_cavity(cav, 'tesla')
+    plt.close('all')
+    ax = study.plot_cavities_contour('all', show=False)
+    assert len(ax.lines) == 2                             # the contour and z = 0
+    axs = study.plot_cavities_contour_dimension('end', show=False)
+    labels = {t.get_text() for t in axs['tesla'].texts} - {''}   # '' = arrows
+    assert labels == {'A', 'B', 'a', 'b'}
+    plt.close('all')

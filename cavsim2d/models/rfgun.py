@@ -1,3 +1,4 @@
+from __future__ import annotations
 from cavsim2d.models.base import Cavity
 from cavsim2d.geometry import Profile
 from cavsim2d.geometry.primitives import lineTo
@@ -11,7 +12,8 @@ import os
 import pandas as pd
 
 class RFGun(Cavity):
-    def __init__(self, shape, name='gun', beampipe='none', beampipe_length=None):
+    def __init__(self, shape: dict, name: str = 'gun', beampipe: str = 'none',
+                 beampipe_length: float | None = None) -> None:
         """A VHF-type RF gun, its wall a chain of arcs and straight segments.
 
         Parameters

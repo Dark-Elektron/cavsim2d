@@ -626,6 +626,12 @@ def run_tune_s(processor_cavs_dict, tune_config, p):
                 last_uq = json.load(f)
             with open(tune_info_dir / 'uq_tune_results.json', 'w') as f:
                 json.dump({last_ct: last_uq}, f, indent=4, default=str)
+            # The per-node table of the final step (each node's variable values
+            # and frequency) lives in the probe's folder, which is deleted after
+            # the tune; keep it beside the statistics.
+            nodes_csv = Path(probe.self_dir) / 'eigenmode' / 'uq_nodes.csv'
+            if nodes_csv.exists():
+                shutil.copy2(nodes_csv, tune_info_dir / 'uq_tune_nodes.csv')
 
     def _jsonable(params):
         return {k: (list(v) if isinstance(v, (list, tuple, np.ndarray))

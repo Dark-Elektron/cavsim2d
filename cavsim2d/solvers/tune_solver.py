@@ -1,4 +1,5 @@
 """The tuning namespace, ``cav.tune``."""
+from __future__ import annotations
 import json
 import os
 import tempfile
@@ -10,6 +11,7 @@ import matplotlib.pyplot as plt
 
 from cavsim2d.utils.integrity import guard_runs, stamp_matches, warn_if_stale
 from cavsim2d.utils.scratch import scratch_folders
+from cavsim2d.utils.style import house_style
 from cavsim2d.solvers._shared import _accelerating_mode_row, _maybe_show
 from cavsim2d.solvers.configs import (_ConfigSampleMixin, _user_config, DEFAULT_TUNE_CONFIG,
                                       merge_config)
@@ -143,7 +145,7 @@ class TuneSolver(_ConfigSampleMixin):
 
     # -- Actions ------------------------------------------------------------
 
-    def run(self, tune_config=None, **kwargs):
+    def run(self, tune_config: dict | None = None, **kwargs) -> TuneSolver:
         """Run frequency tuning. Delegates to processes/tune.py.
 
         The cavity itself is never changed: the tuned geometry becomes
@@ -253,22 +255,22 @@ class TuneSolver(_ConfigSampleMixin):
                     target = None
 
         params = list(df['parameter'].unique())
-        fig, axes = plt.subplots(len(params), 1, figsize=(6, 3 * len(params)),
-                                 squeeze=False)
-        axes = axes[:, 0]
+        with house_style():
+            fig, axes = plt.subplots(len(params), 1, figsize=(6, 3 * len(params)),
+                                     squeeze=False, layout='constrained')
+            axes = axes[:, 0]
 
-        for ax, param in zip(axes, params):
-            for stage, sub in df[df['parameter'] == param].groupby('stage'):
-                ax.plot(sub['iteration'], sub['value'], marker='o', label=stage)
-            if param == 'freq [MHz]' and target is not None:
-                ax.axhline(float(target), ls='--', color='k',
-                           label=f'target {float(target):.3f} MHz')
-            ax.set_xlabel('Iteration')
-            ax.set_ylabel(param)
-            ax.legend()
+            for ax, param in zip(axes, params):
+                for stage, sub in df[df['parameter'] == param].groupby('stage'):
+                    ax.plot(sub['iteration'], sub['value'], marker='o', label=stage)
+                if param == 'freq [MHz]' and target is not None:
+                    ax.axhline(float(target), ls='--', color='#333333', lw=1.0,
+                               label=f'target {float(target):.3f} MHz')
+                ax.set_xlabel('Iteration')
+                ax.set_ylabel(param)
+                ax.legend()
 
-        fig.suptitle(f'Tuning Convergence — {self.cavity.name}')
-        plt.tight_layout()
+            fig.suptitle(f'Tuning Convergence — {self.cavity.name}')
         _maybe_show(show)
         return fig, axes
 

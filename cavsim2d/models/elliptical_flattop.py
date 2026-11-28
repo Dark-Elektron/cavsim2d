@@ -1,18 +1,22 @@
+from __future__ import annotations
+from collections.abc import Sequence
+from cavsim2d.geometry import Profile
 from cavsim2d.models.base import Cavity
-from cavsim2d.geometry.primitives import arcTo, lineTo
-from cavsim2d.geometry.tangency import tangent_coords, update_alpha
+from cavsim2d.geometry.tangency import update_alpha
 from cavsim2d.utils.printing import error
 from cavsim2d.geometry.contours import elliptical_profile, DegenerateGeometry
-import matplotlib.pyplot as plt
 import numpy as np
 import os
 from cavsim2d.utils.config_validation import require
 
 class EllipticalCavityFlatTop(Cavity):
     uses_cell_suffixes = True
-    def __init__(self, n_cells=None, mid_cell=None, end_cell_left=None,
-                 end_cell_right=None, beampipe='none', name='cavity',
-                 color='k', plot_label=None):
+    def __init__(self, n_cells: int | None = None,
+                 mid_cell: Sequence[float] | dict | None = None,
+                 end_cell_left: Sequence[float] | None = None,
+                 end_cell_right: Sequence[float] | None = None, beampipe: str = 'none',
+                 name: str = 'cavity', color: str = 'k',
+                 plot_label: str | None = None) -> None:
         """An elliptical cavity with a flat top (straight section) at the equator.
 
         Parameters
@@ -135,567 +139,45 @@ class EllipticalCavityFlatTop(Cavity):
             # model.json, which Study.load rebuilds the cavity from.
             self._write_geometry_snapshot()
 
-    def write_geometry(self, parameters, n_cells, BP, scale=1, ax=None, bc=None, tangent_check=False,
-                       ignore_degenerate=False, plot=False, write=None, dimension=False,
-                       contour=False, **kwargs):
-        """
-        Write cavity geometry
+    def write_geometry(self, parameters, n_cells, BP, write=None, **kwargs):
+        """Write the contour as a gmsh ``.geo`` file.
+
+        The file is written from the same contour builder as :meth:`profile`, so it
+        holds the geometry the solver meshes: exact ellipse arcs, with each flat
+        top a straight segment across the equator.
 
         Parameters
         ----------
-        BP
-        OC_R
-        OC
-        ignore_degenerate
-        file_path: str
-            File path to write geometry to
-        n_cell: int
-            Number of cavity cells
-        mid_cell: list, ndarray
-            Array of cavity middle cells' geometric parameters
-        end_cell_left: list, ndarray
-            Array of cavity left end cell's geometric parameters
-        end_cell_right: list, ndarray
-            Array of cavity left end cell's geometric parameters
-        beampipe: str {"left", "right", "both", "none"}
-            Specify if beam pipe is on one or both ends or at no end at all
-        plot: bool
-            If True, the cavity geometry is plotted for viewing
+        parameters : dict
+            Suffixed cell parameters, ``A_m`` ... ``l_er`` [mm].
+        n_cells : int
+            Number of cells.
+        BP : str
+            Beam pipes: ``'left'``, ``'right'``, ``'both'`` or ``'none'``.
+        write : str, optional
+            Path of the ``.geo`` file. Nothing is written without it.
+        **kwargs
+            Ignored. Accepted so that every model's writer takes the same call.
 
         Returns
         -------
-
+        str or None
+            *write*, or ``None`` when nothing was written: no path given, or a
+            degenerate parameter set (reported as an error).
         """
-
-        if plot:
-            if ax is None:
-                fig, ax = plt.subplots(figsize=(12, 6))
-                ax.set_aspect('equal')
-
-        names = ['A_m', 'B_m', 'a_m', 'b_m', 'Ri_m', 'L_m', 'Req_m', 'l_m',
-                 'A_el', 'B_el', 'a_el', 'b_el', 'Ri_el', 'L_el', 'Req_el', 'l_el',
-                 'A_er', 'B_er', 'a_er', 'b_er', 'Ri_er', 'L_er', 'Req_er', 'l_er']
-
-        A_m, B_m, a_m, b_m, Ri_m, L_m, Req_m, l, \
-            A_el, B_el, a_el, b_el, Ri_el, L_el, Req_el, l_el, \
-            A_er, B_er, a_er, b_er, Ri_er, L_er, Req_er, l_er = (parameters[n]*1e-3 for n in names)
-        Req = Req_m
-
-        step = 0.005
-
-        L_bp = 2 * L_m
-        if dimension or contour:
-            L_bp = 1 * L_m
-
-        if BP.lower() == 'both':
-            L_bp_l = L_bp
-            L_bp_r = L_bp
-        elif BP.lower() == 'left':
-            L_bp_l = L_bp
-            L_bp_r = 0.000
-        elif BP.lower() == 'right':
-            L_bp_l = 0.000
-            L_bp_r = L_bp
-        else:
-            L_bp_l = 0.000
-            L_bp_r = 0.000
-
-        # calculate shift
-        shift = (L_bp_r + L_bp_l + L_el + (n_cells - 1) * 2 * L_m + L_er + (n_cells - 2) * l + l_el + l_er) / 2
-
-        # calculate angles outside loop
-        # CALCULATE x1_el, y1_el, x2_el, y2_el
-        df = tangent_coords(A_el, B_el, a_el, b_el, Ri_el, L_el, Req, L_bp_l, l_el / 2, tangent_check=tangent_check)
-        x1el, y1el, x2el, y2el = df[0]
-        if not ignore_degenerate:
-            msg = df[-2]
-            if msg != 1:
-                error('Parameter set leads to degenerate geometry.')
-                # save figure of error
-                return
-
-        # CALCULATE x1, y1, x2, y2
-        df = tangent_coords(A_m, B_m, a_m, b_m, Ri_m, L_m, Req, L_bp_l, l / 2, tangent_check=tangent_check)
-        x1, y1, x2, y2 = df[0]
-        if not ignore_degenerate:
-            msg = df[-2]
-            if msg != 1:
-                error('Parameter set leads to degenerate geometry.')
-                # save figure of error
-                return
-
-        # CALCULATE x1_er, y1_er, x2_er, y2_er
-        df = tangent_coords(A_er, B_er, a_er, b_er, Ri_er, L_er, Req, L_bp_r, l_er / 2, tangent_check=tangent_check)
-        x1er, y1er, x2er, y2er = df[0]
-        if not ignore_degenerate:
-            msg = df[-2]
-            if msg != 1:
-                error('Parameter set leads to degenerate geometry.')
-                # save figure of error
-                return
-
-        geo = []
-
-        # SHIFT POINT TO START POINT
-        start_point = [-shift, 0]
-        geo.append([start_point[1], start_point[0], 3])
-
-        lineTo(start_point, [-shift, Ri_el], step)
-        pt = [-shift, Ri_el]
-        geo.append([pt[1], pt[0], 2])
-
-        # ADD BEAM PIPE LENGTH
-        if L_bp_l != 0:
-            lineTo(pt, [L_bp_l - shift, Ri_el], step)
-            pt = [L_bp_l - shift, Ri_el]
-
-            geo.append([pt[1], pt[0], 2])
-
-        for n in range(1, n_cells + 1):
-            if n == 1:
-                # DRAW ARC:
-                if plot and dimension:
-                    ax.scatter(L_bp_l - shift, Ri_el + b_el, c='r', ec='k', s=20)
-                    ellipse = plt.matplotlib.patches.Ellipse((L_bp_l - shift, Ri_el + b_el), width=2 * a_el,
-                                                             height=2 * b_el, angle=0, edgecolor='gray', ls='--',
-                                                             facecolor='none')
-                    ax.add_patch(ellipse)
-                    ax.annotate('', xy=(L_bp_l - shift + a_el, Ri_el + b_el),
-                                xytext=(L_bp_l - shift, Ri_el + b_el),
-                                arrowprops=dict(arrowstyle='->', color='black'))
-                    ax.annotate('', xy=(L_bp_l - shift, Ri_el),
-                                xytext=(L_bp_l - shift, Ri_el + b_el),
-                                arrowprops=dict(arrowstyle='->', color='black'))
-
-                    ax.text(L_bp_l - shift + a_el / 2, (Ri_el + b_el), f'{round(a_el, 2)}\n', va='center', ha='center')
-                    ax.text(L_bp_l - shift, (Ri_el + b_el / 2), f'{round(b_el, 2)}\n',
-                            va='center', ha='center', rotation=90)
-
-                pts = arcTo(L_bp_l - shift, Ri_el + b_el, a_el, b_el, step, pt, [-shift + x1el, y1el])
-                pt = [-shift + x1el, y1el]
-                for pp in pts:
-                    if (np.around(pp, 12) != np.around(pt, 12)).all():
-                        geo.append([pp[1], pp[0], 2])
-                geo.append([pt[1], pt[0], 2])
-
-                # DRAW LINE CONNECTING ARCS
-                pts = lineTo(pt, [-shift + x2el, y2el], step)
-                pt = [-shift + x2el, y2el]
-                for pp in pts:
-                    if (np.around(pp, 12) != np.around(pt, 12)).all():
-                        geo.append([pp[1], pp[0], 2])
-                geo.append([pt[1], pt[0], 2])
-
-                if plot and dimension:
-                    ax.scatter(L_el + L_bp_l - shift, Req - B_el, c='r', ec='k', s=20)
-                    ellipse = plt.matplotlib.patches.Ellipse((L_el + L_bp_l - shift, Req - B_el), width=2 * A_el,
-                                                             height=2 * B_el, angle=0, edgecolor='gray', ls='--',
-                                                             facecolor='none')
-                    ax.add_patch(ellipse)
-                    ax.annotate('', xy=(L_el + L_bp_l - shift, Req - B_el),
-                                xytext=(L_el + L_bp_l - shift - A_el, Req - B_el),
-                                arrowprops=dict(arrowstyle='<-', color='black'))
-                    ax.annotate('', xy=(L_el + L_bp_l - shift, Req),
-                                xytext=(L_el + L_bp_l - shift, Req - B_el),
-                                arrowprops=dict(arrowstyle='->', color='black'))
-
-                    ax.text(L_el + L_bp_l - shift - A_el / 2, (Req - B_el), f'{round(A_el, 2)}\n', va='center',
-                            ha='center')
-                    ax.text(L_el + L_bp_l - shift, (Req - B_el / 2), f'{round(B_el, 2)}\n',
-                            va='center', ha='center', rotation=90)
-
-                # DRAW ARC, FIRST EQUATOR ARC TO NEXT POINT
-                pts = arcTo(L_el + L_bp_l - shift, Req - B_el, A_el, B_el, step, pt, [L_bp_l + L_el - shift, Req])
-                pt = [L_bp_l + L_el - shift, Req]
-                for pp in pts:
-                    if (np.around(pp, 12) != np.around(pt, 12)).all():
-                        geo.append([pp[1], pp[0], 2])
-                geo.append([pt[1], pt[0], 2])
-
-                # flat top
-                pts = lineTo(pt, [L_bp_l + L_el + l_el - shift, Req], step)
-                pt = [L_bp_l + L_el + l_el - shift, Req]
-                for pp in pts:
-                    if (np.around(pp, 12) != np.around(pt, 12)).all():
-                        geo.append([pp[1], pp[0], 2])
-                geo.append([pt[1], pt[0], 2])
-
-                if plot and dimension:
-                    ax.scatter(L_el + L_bp_l - shift, Req - B_el, c='r', ec='k', s=20)
-                    # Plot the straight line
-                    line_start = [L_bp_l + L_el - shift, Req]
-                    line_end = pt
-                    ax.plot([line_start[0], line_end[0]], [line_start[1], line_end[1]], 'r', zorder=200)
-
-                    ax.annotate('', xy=(line_start[0], line_start[1] + 0.5), xytext=(line_end[0], line_end[1] + 0.5),
-                                arrowprops=dict(arrowstyle='<->', color='black'))
-                    ax.text((line_start[0] + line_end[0]) / 2, line_start[1] + 0.7,
-                            f'{round(l_el, 2)}\n', va='center', ha='center')
-
-                if n_cells == 1:
-                    if L_bp_r > 0:
-                        # EQUATOR ARC TO NEXT POINT
-                        # half of bounding box is required,
-                        # start is the lower coordinate of the bounding box and end is the upper
-                        pts = arcTo(L_el + L_bp_l + l_el - shift, Req - B_er, A_er, B_er, step, pt,
-                                    [L_el + l_el + L_er - x2er + + L_bp_l + L_bp_r - shift, y2er])
-                        pt = [L_el + l_el + L_er - x2er + L_bp_l + L_bp_r - shift, y2er]
-                        for pp in pts:
-                            if (np.around(pp, 12) != np.around(pt, 12)).all():
-                                geo.append([pp[1], pp[0], 2])
-                        geo.append([pt[1], pt[0], 2])
-
-                        if plot and dimension:
-                            ax.scatter(L_el + l_el + L_bp_l - shift, Req - B_er, c='r', ec='k', s=20)
-                            ellipse = plt.matplotlib.patches.Ellipse((L_el + l_el + L_bp_l - shift, Req - B_er),
-                                                                     width=2 * A_er,
-                                                                     height=2 * B_er, angle=0, edgecolor='gray',
-                                                                     ls='--',
-                                                                     facecolor='none')
-                            ax.add_patch(ellipse)
-                            ax.annotate('', xy=(L_el + l_el + L_bp_l - shift, Req - B_er),
-                                        xytext=(L_el + l_el + L_bp_l - shift + A_er, Req - B_er),
-                                        arrowprops=dict(arrowstyle='<-', color='black'))
-                            ax.annotate('', xy=(L_el + l_el + L_bp_l - shift, Req),
-                                        xytext=(L_el + l_el + L_bp_l - shift, Req - B_er),
-                                        arrowprops=dict(arrowstyle='->', color='black'))
-
-                            ax.text(L_el + l_el + L_bp_l - shift + A_er / 2, (Req - B_er), f'{round(A_er, 2)}\n',
-                                    va='center', ha='center')
-                            ax.text(L_el + l_el + L_bp_l - shift, (Req - B_er / 2), f'{round(B_er, 2)}\n',
-                                    va='center', ha='left', rotation=90)
-
-                        # STRAIGHT LINE TO NEXT POINT
-                        lineTo(pt, [L_el + l_el + L_er - x1er + L_bp_l + L_bp_r - shift, y1er], step)
-                        pt = [L_el + l_el + L_er - x1er + L_bp_l + L_bp_r - shift, y1er]
-                        geo.append([pt[1], pt[0], 2])
-
-                        if plot and dimension:
-                            ax.scatter(L_el + l_el + L_er + L_bp_l - shift, Ri_er + b_er, c='r', ec='k', s=20)
-                            ellipse = plt.matplotlib.patches.Ellipse(
-                                (L_el + l_el + L_er + L_bp_l - shift, Ri_er + b_er),
-                                width=2 * a_er,
-                                height=2 * b_er, angle=0, edgecolor='gray', ls='--',
-                                facecolor='none')
-                            ax.add_patch(ellipse)
-                            ax.annotate('', xy=(L_el + l_el + L_er + L_bp_l - shift, Ri_er + b_er),
-                                        xytext=(L_el + l_el + L_er + L_bp_l - shift - a_er, Ri_er + b_er),
-                                        arrowprops=dict(arrowstyle='<-', color='black'))
-                            ax.annotate('', xy=(L_el + l_el + L_er + L_bp_l - shift, Ri_er),
-                                        xytext=(L_el + l_el + L_er + L_bp_l - shift, Ri_er + b_er),
-                                        arrowprops=dict(arrowstyle='->', color='black'))
-
-                            ax.text(L_el + l_el + L_er + L_bp_l - shift - a_er / 2, (Ri_er + b_er),
-                                    f'{round(a_er, 2)}\n',
-                                    va='center', ha='center')
-                            ax.text(L_el + l_el + L_er + L_bp_l - shift, (Ri_er + b_er / 2), f'{round(b_er, 2)}\n',
-                                    va='center', ha='center', rotation=90)
-
-                        # ARC
-                        # half of bounding box is required,
-                        # start is the lower coordinate of the bounding box and end is the upper
-                        pts = arcTo(L_el + l_el + L_er + L_bp_l - shift, Ri_er + b_er, a_er, b_er, step, pt,
-                                    [L_bp_l + L_el + l_el + L_er - shift, Ri_er])
-                        pt = [L_bp_l + L_el + l_el + L_er - shift, Ri_er]
-                        for pp in pts:
-                            if (np.around(pp, 12) != np.around(pt, 12)).all():
-                                geo.append([pp[1], pp[0], 2])
-
-                        geo.append([pt[1], pt[0], 2])
-
-                        # calculate new shift
-                        shift = shift - (L_el + l_el + L_er)
-                    else:
-                        # EQUATOR ARC TO NEXT POINT
-                        # half of bounding box is required,
-                        # start is the lower coordinate of the bounding box and end is the upper
-                        pts = arcTo(L_el + L_bp_l + l_el - shift, Req - B_er, A_er, B_er, step, pt,
-                                    [L_el + l_el + L_er - x2er + L_bp_l + L_bp_r - shift, y2er])
-                        pt = [L_el + l_el + L_er - x2er + L_bp_l + L_bp_r - shift, y2er]
-                        for pp in pts:
-                            if (np.around(pp, 12) != np.around(pt, 12)).all():
-                                geo.append([pp[1], pp[0], 2])
-                        geo.append([pt[1], pt[0], 2])
-
-                        # STRAIGHT LINE TO NEXT POINT
-                        lineTo(pt, [L_el + l_el + L_er - x1er + L_bp_l + L_bp_r - shift, y1er], step)
-                        pt = [L_el + l_el + L_er - x1er + L_bp_l + L_bp_r - shift, y1er]
-                        geo.append([pt[1], pt[0], 2])
-
-                        # ARC
-                        # half of bounding box is required,
-                        # start is the lower coordinate of the bounding box and end is the upper
-                        if plot and dimension:
-                            ax.scatter(L_el + l_el + L_er + L_bp_l - shift, Ri_er + b_er, c='r', ec='k', s=20)
-                            ellipse = plt.matplotlib.patches.Ellipse(
-                                (L_el + l_el + L_er + L_bp_l - shift, Ri_er + b_er),
-                                width=2 * a_er,
-                                height=2 * b_er, angle=0, edgecolor='gray', ls='--',
-                                facecolor='none')
-                            ax.add_patch(ellipse)
-                            ax.annotate('', xy=(L_el + l_el + L_er + L_bp_l - shift, Ri_er + b_er),
-                                        xytext=(L_el + l_el + L_er + L_bp_l - shift - a_er, Ri_er + b_er),
-                                        arrowprops=dict(arrowstyle='<-', color='black'))
-                            ax.annotate('', xy=(L_el + l_el + L_er + L_bp_l - shift, Ri_er),
-                                        xytext=(L_el + l_el + L_er + L_bp_l - shift, Ri_er + b_er),
-                                        arrowprops=dict(arrowstyle='->', color='black'))
-
-                            ax.text(L_el + l_el + L_er + L_bp_l - shift - a_er / 2, (Ri_er + b_er),
-                                    f'{round(a_er, 2)}\n',
-                                    va='center', ha='center')
-                            ax.text(L_el + l_el + L_er + L_bp_l - shift, (Ri_er + b_er / 2), f'{round(b_er, 2)}\n',
-                                    va='center', ha='center', rotation=90)
-
-                        pts = arcTo(L_el + l_el + L_er + L_bp_l - shift, Ri_er + b_er, a_er, b_er, step, pt,
-                                    [L_bp_l + L_el + l_el + L_er - shift, Ri_er])
-
-                        pt = [L_bp_l + L_el + l_el + L_er - shift, Ri_er]
-                        for pp in pts:
-                            if (np.around(pp, 12) != np.around(pt, 12)).all():
-                                geo.append([pp[1], pp[0], 2])
-                        geo.append([pt[1], pt[0], 2])
-
-                        pts = arcTo(L_el + l_el + L_er + L_bp_l - shift, Ri_er + b_er, a_er, b_er, step, pt,
-                                    [L_bp_l + L_el + l_el + L_er - shift, Ri_er])
-                        pt = [L_bp_l + L_el + l_el + L_er - shift, Ri_er]
-                        for pp in pts:
-                            if (np.around(pp, 12) != np.around(pt, 12)).all():
-                                geo.append([pp[1], pp[0], 2])
-                        geo.append([pt[1], pt[0], 2])
-                else:
-                    # EQUATOR ARC TO NEXT POINT
-                    # half of bounding box is required,
-                    # start is the lower coordinate of the bounding box and end is the upper
-                    pts = arcTo(L_bp_l + L_el + l_el - shift, Req - B_m, A_m, B_m, step, pt,
-                                [L_el + l_el + L_m - x2 + 2 * L_bp_l - shift, y2])
-                    pt = [L_el + l_el + L_m - x2 + 2 * L_bp_l - shift, y2]
-                    for pp in pts:
-                        if (np.around(pp, 12) != np.around(pt, 12)).all():
-                            geo.append([pp[1], pp[0], 2])
-                    geo.append([pt[1], pt[0], 2])
-
-                    # STRAIGHT LINE TO NEXT POINT
-                    pts = lineTo(pt, [L_el + l_el + L_m - x1 + 2 * L_bp_l - shift, y1], step)
-                    pt = [L_el + l_el + L_m - x1 + 2 * L_bp_l - shift, y1]
-                    for pp in pts:
-                        if (np.around(pp, 12) != np.around(pt, 12)).all():
-                            geo.append([pp[1], pp[0], 2])
-                    geo.append([pt[1], pt[0], 2])
-
-                    # ARC
-                    # half of bounding box is required,
-                    # start is the lower coordinate of the bounding box and end is the upper
-                    pts = arcTo(L_el + l_el + L_m + L_bp_l - shift, Ri_m + b_m, a_m, b_m, step, pt,
-                                [L_bp_l + L_el + l_el + L_m - shift, Ri_m])
-                    pt = [L_bp_l + L_el + l_el + L_m - shift, Ri_m]
-                    for pp in pts:
-                        if (np.around(pp, 12) != np.around(pt, 12)).all():
-                            geo.append([pp[1], pp[0], 2])
-                    geo.append([pt[1], pt[0], 2])
-
-                    # calculate new shift
-                    shift = shift - (L_el + L_m + l_el)
-                    # ic(shift)
-
-            elif n > 1 and n != n_cells:
-                # DRAW ARC:
-                pts = arcTo(L_bp_l - shift, Ri_m + b_m, a_m, b_m, step, pt, [-shift + x1, y1])
-                pt = [-shift + x1, y1]
-                for pp in pts:
-                    if (np.around(pp, 12) != np.around(pt, 12)).all():
-                        geo.append([pp[1], pp[0], 2])
-                geo.append([pt[1], pt[0], 2])
-
-                # DRAW LINE CONNECTING ARCS
-                pts = lineTo(pt, [-shift + x2, y2], step)
-                pt = [-shift + x2, y2]
-                for pp in pts:
-                    geo.append([pp[1], pp[0], 2])
-                geo.append([pt[1], pt[0], 2])
-
-                # DRAW ARC, FIRST EQUATOR ARC TO NEXT POINT
-                pts = arcTo(L_m + L_bp_l - shift, Req - B_m, A_m, B_m, step, pt, [L_bp_l + L_m - shift, Req])
-                pt = [L_bp_l + L_m - shift, Req]
-                for pp in pts:
-                    if (np.around(pp, 12) != np.around(pt, 12)).all():
-                        geo.append([pp[1], pp[0], 2])
-                geo.append([pt[1], pt[0], 2])
-
-                # flat top
-                pts = lineTo(pt, [L_bp_l + L_m + l - shift, Req], step)
-                pt = [L_bp_l + L_m + l - shift, Req]
-                for pp in pts:
-                    if (np.around(pp, 12) != np.around(pt, 12)).all():
-                        geo.append([pp[1], pp[0], 2])
-                geo.append([pt[1], pt[0], 2])
-
-                # EQUATOR ARC TO NEXT POINT
-                # half of bounding box is required,
-                # start is the lower coordinate of the bounding box and end is the upper
-                pts = arcTo(L_m + L_bp_l + l - shift, Req - B_m, A_m, B_m, step, pt,
-                            [L_m + L_m + l - x2 + 2 * L_bp_l - shift, y2])
-                pt = [L_m + L_m + l - x2 + 2 * L_bp_l - shift, y2]
-                for pp in pts:
-                    if (np.around(pp, 12) != np.around(pt, 12)).all():
-                        geo.append([pp[1], pp[0], 2])
-
-                geo.append([pt[1], pt[0], 2])
-
-                # STRAIGHT LINE TO NEXT POINT
-                pts = lineTo(pt, [L_m + L_m + l - x1 + 2 * L_bp_l - shift, y1], step)
-                pt = [L_m + L_m + l - x1 + 2 * L_bp_l - shift, y1]
-                for pp in pts:
-                    geo.append([pp[1], pp[0], 2])
-                geo.append([pt[1], pt[0], 2])
-
-                # ARC
-                # half of bounding box is required,
-                # start is the lower coordinate of the bounding box and end is the upper
-                pts = arcTo(L_m + L_m + l + L_bp_l - shift, Ri_m + b_m, a_m, b_m, step, pt,
-                            [L_bp_l + L_m + L_m + l - shift, Ri_m])
-                pt = [L_bp_l + L_m + L_m + l - shift, Ri_m]
-
-                for pp in pts:
-                    if (np.around(pp, 12) != np.around(pt, 12)).all():
-                        geo.append([pp[1], pp[0], 2])
-                geo.append([pt[1], pt[0], 2])
-
-                # calculate new shift
-                shift = shift - 2 * L_m - l
-            else:
-                # DRAW ARC:
-                pts = arcTo(L_bp_l - shift, Ri_m + b_m, a_m, b_m, step, pt, [-shift + x1, y1])
-                pt = [-shift + x1, y1]
-                for pp in pts:
-                    if (np.around(pp, 12) != np.around(pt, 12)).all():
-                        geo.append([pp[1], pp[0], 2])
-                geo.append([pt[1], pt[0], 2])
-
-                # DRAW LINE CONNECTING ARCS
-                pts = lineTo(pt, [-shift + x2, y2], step)
-                pt = [-shift + x2, y2]
-                for pp in pts:
-                    if (np.around(pp, 12) != np.around(pt, 12)).all():
-                        geo.append([pp[1], pp[0], 2])
-                geo.append([pt[1], pt[0], 2])
-
-                # DRAW ARC, FIRST EQUATOR ARC TO NEXT POINT
-                pts = arcTo(L_m + L_bp_l - shift, Req - B_m, A_m, B_m, step, pt, [L_bp_l + L_m - shift, Req])
-                pt = [L_bp_l + L_m - shift, Req]
-                for pp in pts:
-                    if (np.around(pp, 12) != np.around(pt, 12)).all():
-                        geo.append([pp[1], pp[0], 2])
-                geo.append([pt[1], pt[0], 2])
-
-                # flat top
-                pts = lineTo(pt, [L_bp_l + L_m + l_er - shift, Req], step)
-                pt = [L_bp_l + L_m + l_er - shift, Req]
-                for pp in pts:
-                    if (np.around(pp, 12) != np.around(pt, 12)).all():
-                        geo.append([pp[1], pp[0], 2])
-                geo.append([pt[1], pt[0], 2])
-
-                # EQUATOR ARC TO NEXT POINT
-                # half of bounding box is required,
-                # start is the lower coordinate of the bounding box and end is the upper
-                pts = arcTo(L_m + l_er + L_bp_l - shift, Req - B_er, A_er, B_er, step, pt,
-                            [L_m + L_er + l_er - x2er + L_bp_l + L_bp_r - shift, y2er])
-                pt = [L_m + L_er + l_er - x2er + L_bp_l + L_bp_r - shift, y2er]
-                for pp in pts:
-                    if (np.around(pp, 12) != np.around(pt, 12)).all():
-                        geo.append([pp[1], pp[0], 2])
-                geo.append([pt[1], pt[0], 2])
-
-                # STRAIGHT LINE TO NEXT POINT
-                pts = lineTo(pt, [L_m + L_er + l_er - x1er + L_bp_l + L_bp_r - shift, y1er], step)
-                pt = [L_m + L_er + l_er - x1er + L_bp_l + L_bp_r - shift, y1er]
-                for pp in pts:
-                    if (np.around(pp, 12) != np.around(pt, 12)).all():
-                        geo.append([pp[1], pp[0], 2])
-                geo.append([pt[1], pt[0], 2])
-
-                # ARC
-                # half of bounding box is required,
-                # start is the lower coordinate of the bounding box and end is the upper
-                pts = arcTo(L_m + L_er + l_er + L_bp_l - shift, Ri_er + b_er, a_er, b_er, step, pt,
-                            [L_bp_l + L_m + L_er + l_er - shift, Ri_er])
-                pt = [L_bp_l + L_m + L_er + l_er - shift, Ri_er]
-                for pp in pts:
-                    if (np.around(pp, 12) != np.around(pt, 12)).all():
-                        geo.append([pp[1], pp[0], 2])
-                geo.append([pt[1], pt[0], 2])
-
-        # BEAM PIPE
-        # reset shift
-
-        shift = (L_bp_r + L_bp_l + L_el + l_el + (n_cells - 1) * 2 * L_m + (n_cells - 2) * l + L_er + l_er) / 2
-        pts = lineTo(pt, [
-            L_bp_r + L_bp_l + 2 * (n_cells - 1) * L_m + (n_cells - 2) * l + l_el + l_er + L_el + L_er - shift,
-            Ri_er], step)
-
-        if L_bp_r != 0:
-            pt = [2 * (n_cells - 1) * L_m + L_el + L_er + L_bp_l + L_bp_r + (n_cells - 2) * l + l_el + l_er - shift,
-                  Ri_er]
-            for pp in pts:
-                geo.append([pp[1], pp[0], 2])
-            geo.append([pt[1], pt[0], 2])
-
-        # END PATH
-        pts = lineTo(pt, [
-            2 * (n_cells - 1) * L_m + L_el + L_er + (n_cells - 2) * l + l_el + l_er + L_bp_l + L_bp_r - shift, 0],
-                     step)  # to add beam pipe to right
-        pt = [2 * (n_cells - 1) * L_m + L_el + L_er + (n_cells - 2) * l + l_el + l_er + L_bp_l + L_bp_r - shift, 0]
-        # lineTo(pt, [2 * n_cells * L_er + L_bp_l - shift, 0], step)
-        geo.append([pt[1], pt[0], 2])
-
-        # CLOSE PATH
-        lineTo(pt, start_point, step)
-        geo.append([pt[1], pt[0], 3])
-
-        # # write geometry
-        # if write:
-        #     try:
-        #         df = pd.DataFrame(geo, columns=['r', 'z'])
-        #         df.to_csv(write, sep='\t', index=False)
-        #     except FileNotFoundError as e:
-        #         error('Check file path:: ', e)
-
-        # append start point
-        geo.append([start_point[1], start_point[0], 3])
-
-        if bc:
-            # draw right boundary condition
-            ax.plot([shift, shift], [-Ri_er, Ri_er],
-                    [shift + 0.2 * L_m, shift + 0.2 * L_m], [-0.5 * Ri_er, 0.5 * Ri_er],
-                    [shift + 0.4 * L_m, shift + 0.4 * L_m], [-0.1 * Ri_er, 0.1 * Ri_er], c='b', lw=4, zorder=100)
-
-        # CLOSE PATH
-        # lineTo(pt, start_point, step)
-        # geo.append([start_point[1], start_point[0], 3])
-
-        geo = np.array(geo)
-
-        if plot:
-            if dimension:
-                top = ax.plot(geo[:, 1], geo[:, 0], **kwargs)
-            else:
-                # recenter asymmetric cavity to center
-                shift_left = (L_bp_l + L_bp_r + L_el + L_er + 2 * (n - 1) * L_m) / 2
-                if n_cells == 1:
-                    shift_to_center = L_er + L_bp_r
-                else:
-                    shift_to_center = n_cells * L_m + L_bp_r
-
-                top = ax.plot(geo[:, 1] - shift_left + shift_to_center, geo[:, 0], **kwargs)
-                # bottom = ax.plot(geo[:, 1] - shift_left + shift_to_center, -geo[:, 0], c=top[0].get_color(), **kwargs)
-
-            # plot legend wthout duplicates
-            handles, labels = plt.gca().get_legend_handles_labels()
-            by_label = dict(zip(labels, handles))
-            plt.legend(by_label.values(), by_label.keys())
-
-            return ax
-
+        if not write:
+            return None
+        names = ('A', 'B', 'a', 'b', 'Ri', 'L', 'Req', 'l')
+        cells = {suf: [float(parameters[f'{n}_{suf}']) * 1e-3 for n in names]
+                 for suf in ('m', 'el', 'er')}
+        try:
+            prof = elliptical_profile(cells['m'], cells['el'], cells['er'], int(n_cells), BP,
+                                      flattop=True, name='elliptical_flattop',
+                                      beampipe_length=getattr(self, 'beampipe_length', None))
+        except (DegenerateGeometry, ValueError):
+            error('Parameter set leads to degenerate geometry.')
+            return None
+        return self._chained(prof).write_geo(write, parameters)
 
     def active_length(self):
         """``n_cells * (2 L_m + l_m)`` [mm]: each cell's two half-cells and its flat.
@@ -714,7 +196,7 @@ class EllipticalCavityFlatTop(Cavity):
         ``2*L_m + l_m``."""
         return (2 * self.parameters['L_m'] + self.parameters['l_m']) * 1e-3
 
-    def profile(self, beampipe_length=None):
+    def profile(self, beampipe_length: float | None = None) -> Profile | None:
         """Meridian boundary as a unified :class:`Profile` (metres) — the native
         netgen.occ path, with exact ellipse arcs and the flat top as a straight
         segment across the equator.

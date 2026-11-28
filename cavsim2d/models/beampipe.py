@@ -9,6 +9,7 @@ makes it a closed pillbox, ``'oo'`` puts a PML on each end.
 That default is what makes the element composable: a beam pipe concatenated
 between two devices must not carry a metal plate across the bore.
 """
+from __future__ import annotations
 import os
 import warnings
 
@@ -46,8 +47,9 @@ class Beampipe(Cavity):
     #: The end-face tags this element accepts.
     END_TAGS = {'pmc': 'PMC', 'pec': 'PEC'}
 
-    def __init__(self, R, L, ends='pmc', name='beampipe', color='k',
-                 plot_label=None, chain=1, spacing=None):
+    def __init__(self, R: float, L: float, ends: str = 'pmc', name: str = 'beampipe',
+                 color: str = 'k', plot_label: str | None = None, chain: int | dict = 1,
+                 spacing: float | None = None) -> None:
         super().__init__(n_cells=1, beampipe='none', name=name, color=color,
                          plot_label=plot_label, chain=chain, spacing=spacing)
         self.R = float(R)
@@ -187,7 +189,7 @@ class CircularWaveguide(Beampipe):
     steerable to a closed box with ``boundary_conditions='ee'``.
     """
 
-    def __init__(self, R, L, ends='pec', **kwargs):
+    def __init__(self, R: float, L: float, ends: str = 'pec', **kwargs) -> None:
         warnings.warn(
             'CircularWaveguide is deprecated; use Beampipe(R, L). Note that the '
             "Beampipe ends are 'pmc' (open) by default, whereas the "

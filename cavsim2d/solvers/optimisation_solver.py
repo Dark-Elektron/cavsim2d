@@ -1,4 +1,5 @@
 """The optimisation namespace, ``study.optimisation``."""
+from __future__ import annotations
 import json
 import os
 from pathlib import Path
@@ -7,11 +8,13 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
+from cavsim2d.constants import LABELS
 from cavsim2d.utils.config_validation import canonicalise
 from cavsim2d.utils.integrity import confirm
 from itertools import combinations
 from cavsim2d.solvers._shared import _maybe_show
 from cavsim2d.solvers.configs import _ConfigSampleMixin
+from cavsim2d.utils.style import WARM, WARM_CMAP, house_style
 
 
 # ---------------------------------------------------------------------------
@@ -99,7 +102,7 @@ class OptimisationSolver(_ConfigSampleMixin):
 
     # -- Actions ------------------------------------------------------------
 
-    def run(self, config, resume=False):
+    def run(self, config: dict, resume: bool = False) -> OptimisationSolver:
         """Run the full optimisation loop.
 
         This method:
@@ -275,6 +278,17 @@ class OptimisationSolver(_ConfigSampleMixin):
         return df[present].values, present
 
     @staticmethod
+    def _display_label(name):
+        """An objective column as an axis label: ``'monopole:Epk/Eacc []'`` becomes the
+        house label of ``'Epk/Eacc []'``, with another polarisation's name kept in front.
+        Names the label map does not know (a mode index, a robust ``E[...]`` column, a
+        wakefield window) are shown as they are."""
+        pol, sep, qoi = str(name).partition(':')
+        if not sep or qoi not in LABELS:
+            return name
+        return LABELS[qoi] if pol == 'monopole' else f'{pol} {LABELS[qoi]}'
+
+    @staticmethod
     def _normalise(vals):
         """Min-max normalise each column to [0, 1]."""
         mn = vals.min(axis=0)
@@ -386,7 +400,7 @@ class OptimisationSolver(_ConfigSampleMixin):
 
         generations = df['generation'].values
         gen_unique = np.unique(generations)
-        cmap = plt.cm.viridis
+        cmap = WARM_CMAP
         norm_gen = plt.Normalize(gen_unique.min(), gen_unique.max())
 
         # Build mosaic layout: one subplot per objective pair
@@ -408,37 +422,41 @@ class OptimisationSolver(_ConfigSampleMixin):
 
         mosaic = [mosaic_labels[r * ncols:(r + 1) * ncols] for r in range(nrows)]
 
-        fig, axes_dict = plt.subplot_mosaic(mosaic,
-                                            figsize=(5 * ncols, 4 * nrows))
+        shown = [self._display_label(label) for label in labels]
+        with house_style():
+            # Constrained layout: the colorbar spans every panel, which tight_layout
+            # cannot place (it warned that the axes were incompatible).
+            fig, axes_dict = plt.subplot_mosaic(mosaic, figsize=(5 * ncols, 4 * nrows),
+                                                layout='constrained')
 
-        scatter_kw = {'s': 20, 'alpha': 0.6, 'edgecolors': 'none'}
-        scatter_kw.update(kwargs)
+            scatter_kw = {'s': 20, 'alpha': 0.6, 'edgecolors': 'none'}
+            scatter_kw.update(kwargs)
 
-        sc = None
-        for key, (i, j) in pair_map.items():
-            ax = axes_dict[key]
-            x, y = vals[:, i], vals[:, j]
+            sc = None
+            for key, (i, j) in pair_map.items():
+                ax = axes_dict[key]
+                x, y = vals[:, i], vals[:, j]
 
-            if color_by_gen:
-                kw = {k: v for k, v in scatter_kw.items() if k not in ('c', 'color')}
-                sc = ax.scatter(x, y, c=generations, cmap=cmap, norm=norm_gen, **kw)
-                # Highlight final generation
-                final = generations == gen_unique[-1]
-                ax.scatter(x[final], y[final], facecolors='red', s=scatter_kw.get('s', 20) * 2,
-                           edgecolors='k', linewidths=0.5, zorder=5)
-            else:
-                ax.scatter(x, y, **scatter_kw)
+                if color_by_gen:
+                    kw = {k: v for k, v in scatter_kw.items() if k not in ('c', 'color')}
+                    sc = ax.scatter(x, y, c=generations, cmap=cmap, norm=norm_gen, **kw)
+                    # Highlight the final generation
+                    final = generations == gen_unique[-1]
+                    ax.scatter(x[final], y[final], facecolors=WARM[1],
+                               s=scatter_kw.get('s', 20) * 2, edgecolors='#333333',
+                               linewidths=0.5, zorder=5)
+                else:
+                    ax.scatter(x, y, **scatter_kw)
 
-            ax.set_xlabel(labels[i])
-            ax.set_ylabel(labels[j])
+                ax.set_xlabel(shown[i])
+                ax.set_ylabel(shown[j])
 
-        if color_by_gen and sc is not None:
-            fig.colorbar(sc, ax=list(axes_dict.values()), label='Generation', shrink=0.6)
+            if color_by_gen and sc is not None:
+                fig.colorbar(sc, ax=list(axes_dict.values()), label='Generation', shrink=0.6)
 
-        suffix = ' (normalised)' if normalise else ''
-        fig.suptitle(f'Pareto history{suffix}', fontsize=14)
-        plt.tight_layout()
-        _maybe_show(show)
+            suffix = ' (normalised)' if normalise else ''
+            fig.suptitle(f'Pareto history{suffix}', fontsize=14)
+            _maybe_show(show)
         return fig, axes_dict
 
     def plot_convergence(self, show=True, **kwargs):
@@ -461,23 +479,23 @@ class OptimisationSolver(_ConfigSampleMixin):
         plot_kw = {'marker': 'o'}
         plot_kw.update(kwargs)
 
-        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4))
-        ax1.plot(hv, **plot_kw)
-        ax1.set_xlabel('Generation $n$')
-        ax1.set_ylabel('Hypervolume')
-        ax1.set_title('Hypervolume indicator')
-
         rel_change = np.abs(np.diff(hv)) / np.maximum(hv[1:], 1e-30)
-        ax2.plot(range(1, len(hv)), rel_change, **{**plot_kw, 'marker': 's'})
-        ax2.axhline(y=tol, color='r', linestyle='--', label=f'tol = {tol:.0e}')
-        ax2.set_yscale('log')
-        ax2.set_xlabel('Generation $n$')
-        ax2.set_ylabel(r'$|\Delta \mathrm{HV}| / \mathrm{HV}_n$')
-        ax2.set_title('Relative HV change')
-        ax2.legend()
+        with house_style():
+            fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4), layout='constrained')
+            ax1.plot(hv, **plot_kw)
+            ax1.set_xlabel('Generation $n$')
+            ax1.set_ylabel('Hypervolume')
+            ax1.set_title('Hypervolume indicator')
 
-        plt.tight_layout()
-        _maybe_show(show)
+            ax2.plot(range(1, len(hv)), rel_change, **{**plot_kw, 'marker': 's'})
+            ax2.axhline(y=tol, color='#333333', linestyle='--', label=f'tol = {tol:.0e}')
+            ax2.set_yscale('log')
+            ax2.set_xlabel('Generation $n$')
+            ax2.set_ylabel(r'$|\Delta \mathrm{HV}| / \mathrm{HV}_n$')
+            ax2.set_title('Relative HV change')
+            ax2.legend()
+
+            _maybe_show(show)
         return fig, (ax1, ax2)
 
     # -- Internal plot helpers ------------------------------------------------
@@ -506,10 +524,12 @@ class OptimisationSolver(_ConfigSampleMixin):
         if fn is None:
             info(f"Unknown plot kind '{kind}'. Choose from: {list(dispatch.keys())}")
             return None, None
-        fig, axes = fn(vals, labels, normalise, ax, title_prefix,
-                       generations=generations, **kwargs)
-        if show and fig is not None:
-            plt.show()
+        shown = [self._display_label(label) for label in labels]
+        with house_style():
+            fig, axes = fn(vals, shown, normalise, ax, title_prefix,
+                           generations=generations, **kwargs)
+            if show and fig is not None:
+                plt.show()
         return fig, axes
 
     def _plot_scatter_matrix(self, vals, labels, normalise, _ax, title_prefix,
@@ -521,7 +541,7 @@ class OptimisationSolver(_ConfigSampleMixin):
             return None, None
 
         fig, axes = plt.subplots(d - 1, d - 1, figsize=(4 * (d - 1), 4 * (d - 1)),
-                                 squeeze=False)
+                                 squeeze=False, layout='constrained')
 
         scatter_kw = {'s': 15, 'alpha': 0.6}
         scatter_kw.update(kwargs)
@@ -530,7 +550,7 @@ class OptimisationSolver(_ConfigSampleMixin):
         if has_gen:
             gen = np.asarray(generations)
             gen_unique = np.unique(gen[~np.isnan(gen)])
-            cmap = plt.cm.viridis
+            cmap = WARM_CMAP
             norm_gen = plt.Normalize(gen_unique.min(), gen_unique.max())
             scatter_kw.pop('color', None)
             scatter_kw.pop('c', None)
@@ -557,14 +577,13 @@ class OptimisationSolver(_ConfigSampleMixin):
 
         suffix = ' (normalised)' if normalise else ''
         fig.suptitle(f'{title_prefix} — pairwise scatter{suffix}', fontsize=14)
-        plt.tight_layout()
         return fig, axes
 
     def _plot_pcp(self, vals, labels, normalise, ax, title_prefix,
                   generations=None, **kwargs):
         """Parallel coordinate plot."""
         if ax is None:
-            fig, ax = plt.subplots(figsize=(max(6, 1.5 * len(labels)), 5))
+            fig, ax = plt.subplots(figsize=(max(6, 1.5 * len(labels)), 5), layout='constrained')
         else:
             fig = ax.figure
 
@@ -576,7 +595,7 @@ class OptimisationSolver(_ConfigSampleMixin):
         if has_gen:
             gen = np.asarray(generations)
             gen_unique = np.unique(gen[~np.isnan(gen)])
-            cmap = plt.cm.viridis
+            cmap = WARM_CMAP
             norm_gen = plt.Normalize(gen_unique.min(), gen_unique.max())
             plot_kw.pop('color', None)
 
@@ -597,7 +616,6 @@ class OptimisationSolver(_ConfigSampleMixin):
         if normalise:
             ax.set_ylim(-0.05, 1.05)
             ax.set_ylabel('Normalised value')
-        plt.tight_layout()
         return fig, ax
 
     def _plot_radar(self, vals, labels, normalise, _ax, title_prefix,
@@ -608,15 +626,15 @@ class OptimisationSolver(_ConfigSampleMixin):
         angles = np.linspace(0, 2 * np.pi, d, endpoint=False).tolist()
         angles += angles[:1]
 
-        fig, ax = plt.subplots(figsize=(7, 7), subplot_kw={'projection': 'polar'})
+        fig, ax = plt.subplots(figsize=(7, 7), subplot_kw={'projection': 'polar'},
+                               layout='constrained')
 
         plot_kw = {'linewidth': 1.2, 'alpha': 0.7}
         plot_kw.update(kwargs)
 
-        cmap = plt.cm.tab10
         for i in range(n_solutions):
             row = vals[i].tolist() + [vals[i][0]]
-            color = cmap(i % 10)
+            color = WARM[i % len(WARM)]
             ax.plot(angles, row, color=color, **plot_kw)
             ax.fill(angles, row, alpha=0.05, color=color)
 
@@ -625,7 +643,6 @@ class OptimisationSolver(_ConfigSampleMixin):
         ax.set_title(f'{title_prefix} — radar{suffix}', y=1.1)
         if normalise:
             ax.set_ylim(0, 1.05)
-        plt.tight_layout()
         return fig, ax
 
     def _plot_heatmap(self, vals, labels, normalise, ax, title_prefix,
@@ -633,11 +650,12 @@ class OptimisationSolver(_ConfigSampleMixin):
         """Heatmap of objective values across solutions."""
         if ax is None:
             h = max(4, 0.3 * len(vals))
-            fig, ax = plt.subplots(figsize=(max(6, 1.2 * len(labels)), min(h, 20)))
+            fig, ax = plt.subplots(figsize=(max(6, 1.2 * len(labels)), min(h, 20)),
+                                   layout='constrained')
         else:
             fig = ax.figure
 
-        imshow_kw = {'aspect': 'auto', 'cmap': 'RdYlGn_r'}
+        imshow_kw = {'aspect': 'auto', 'cmap': WARM_CMAP}
         imshow_kw.update(kwargs)
 
         im = ax.imshow(vals, **imshow_kw)
@@ -648,5 +666,4 @@ class OptimisationSolver(_ConfigSampleMixin):
 
         suffix = ' (normalised)' if normalise else ''
         ax.set_title(f'{title_prefix} — heatmap{suffix}')
-        plt.tight_layout()
         return fig, ax

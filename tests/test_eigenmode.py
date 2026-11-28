@@ -16,7 +16,8 @@ pytest.importorskip("ngsolve")
 pytest.importorskip("gmsh")
 
 from conftest import MIDCELL
-from cavsim2d import Beampipe, Study, EllipticalCavity, Pillbox
+from cavsim2d import Beampipe, Study, EllipticalCavity, Pillbox, RFGun, SplineCavity
+from cavsim2d.models import cavity_plotting
 from cavsim2d.solvers.NGSolve import eigen_ngsolve
 from cavsim2d.solvers.NGSolve.eigen_ngsolve import (DEFAULT_PINVIT_MAXIT, DEFAULT_PINVIT_TOL,
                                                     NGSolveMEVP, default_direct_solver,
@@ -1259,3 +1260,48 @@ def test_quarter_cell_reports_degenerate_geometry(tmp_path):
     """A half-cell too short for a tangent line between its ellipses is not solved."""
     cell = [42, 42, 12, 19, 35, 20.0, 103.35, 0.0]
     assert NGSolveMEVP().cavity_quarter(cell, save_dir=str(tmp_path / 'q')) is None
+
+
+def test_show_fields_defaults_to_the_mode_of_interest(project_dir, monkeypatch):
+    """With no mode given, show_fields shows the mode whose figures of merit
+    cav.eigenmode.qois reports: the pi-mode of a multicell cavity. It used to
+    default to mode 0, the lowest mode of the passband."""
+    cav = EllipticalCavity(2, TESLA_MID, TESLA_MID, TESLA_MID, beampipe='none')
+    Study(project_dir).add_cavity([cav], ['TWO'])
+    cav.eigenmode.run({'boundary_conditions': 'mm', 'mesh_config': {'h': 15, 'p': 2}})
+
+    shown = []
+    monkeypatch.setattr(cavity_plotting.ngsolve_mevp, 'show_fields',
+                        lambda folder, mode, *args, **kwargs: shown.append(mode))
+    cav.show_fields()
+    cav.show_fields(mode=0)
+    assert shown == [1, 0]          # the 2-cell pi-mode is the second mode (index 1)
+    assert cav.eigenmode.qois['mode_of_interest'] == '2'
+
+
+def test_a_cavity_built_with_its_own_pipe_length_solves(tmp_path):
+    """A spline or RF gun built with a beampipe_length is solved with that pipe. The
+    solver used to pass the cavity's own length back into profile() as an argument,
+    which neither model takes, so a spline built with a pipe length could not be
+    solved at all. Only an explicit eigenmode_config['beampipe_length'] needs the
+    argument, and refusing it leaves the cavity's own length, in its own units, alone."""
+    geometry = {'p0': [0, 35], 'p1': [30, 35], 'p2': [42, 103],
+                'p3': [78, 103], 'p4': [90, 35], 'p5': [120, 35]}
+    spline = SplineCavity({'geometry': geometry, 'beampipe': 'both', 'beampipe_length': 40},
+                          name='spline')
+    gun = RFGun({'geometry': {'y1': 1.5e-2, 'R2': 3e-2, 'T2': np.deg2rad(45), 'L3': 24e-2,
+                              'R4': 5e-2, 'L5': 11e-2, 'R6': 6e-2, 'L7': 19e-2, 'R8': 4e-2,
+                              'T9': np.deg2rad(8), 'R10': 3e-2, 'T10': np.deg2rad(40),
+                              'L11': 5e-2, 'R12': 3e-2, 'L13': 3e-2, 'R14': 3e-2,
+                              'x': 1e-2}},
+                beampipe='left', beampipe_length=0.05)
+    for cav in (spline, gun):
+        assert NGSolveMEVP()._resolve_profile(cav, {}).points == cav.profile().points
+
+    spline.set_workspace(str(tmp_path / 'spline'))
+    spline.eigenmode.run({'n_modes': 2, 'mesh_config': {'h': 15, 'p': 2}})
+    assert 1500 < spline.eigenmode.qois['freq [MHz]'] < 2500
+
+    with pytest.raises(ValueError, match='does not support it'):
+        NGSolveMEVP()._resolve_profile(spline, {'beampipe_length': 0.1})
+    assert spline.beampipe_length == 40

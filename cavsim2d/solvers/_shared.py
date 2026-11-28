@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 
 from cavsim2d.constants import BOUNDARY_CONDITIONS_DICT
 from cavsim2d.analysis.impedance import prefix_factor
+from cavsim2d.utils.style import WARM
 
 
 def _require_vacuum(cavity, analysis):
@@ -65,12 +66,52 @@ _MODE_FILTER_CAVEAT = (
     "cutoff as indicative and check it against a wakefield solve.")
 
 
-def _z_axis_label(unit, transverse=False):
-    """Mathtext y-label for an impedance axis, e.g. r'$|Z_\\parallel|$ [k$\\Omega$]'."""
+def _z_axis_label(unit, transverse=False, component='abs'):
+    """Mathtext y-label for an impedance axis, e.g. r'$|Z_\\parallel|$ [k$\\Omega$]';
+    *component* ``'real'`` or ``'imag'`` labels the real or imaginary part."""
     _, prefix = prefix_factor(unit)
-    if transverse:
-        return rf'$|Z_\perp|$ [{prefix}$\Omega$/m]'
-    return rf'$|Z_\parallel|$ [{prefix}$\Omega$]'
+    sym = r'Z_\perp' if transverse else r'Z_\parallel'
+    units = rf'{prefix}$\Omega$/m' if transverse else rf'{prefix}$\Omega$'
+    part = {'abs': rf'$|{sym}|$', 'real': rf'Re $({sym})$', 'imag': rf'Im $({sym})$'}[component]
+    return f'{part} [{units}]'
+
+
+#: A mode whose R/Q is below this fraction of the largest is not drawn on a log
+#: axis: it is a mode the beam does not couple to (a TE mode of the monopole).
+R_OVER_Q_FLOOR = 1e-9
+
+
+def _plot_mode_quantity(ax, f_mhz, values, label, ylabel, color=None, marker='o',
+                        **kwargs):
+    """One marker per mode, *values* against frequency on a log axis.
+
+    Infinite values (a trapped mode's Q) are drawn as upward triangles at the top
+    of the axes; values below :data:`R_OVER_Q_FLOOR` of the largest are left out.
+    Each call on the same axes takes the next colour of the house palette, so
+    several sources overlaid stay apart. Returns *ax*.
+    """
+    f_mhz = np.asarray(f_mhz, dtype=float)
+    values = np.asarray(values, dtype=float)
+    if color is None:
+        calls = getattr(ax, '_mode_quantity_calls', 0)
+        ax._mode_quantity_calls = calls + 1
+        color = WARM[(2 * calls) % len(WARM)]
+    infinite = np.isinf(values)
+    finite = np.isfinite(values) & (values > 0)
+    if finite.any():
+        finite &= values >= R_OVER_Q_FLOOR * values[finite].max()
+    size = kwargs.pop('s', 46)
+    ax.scatter(f_mhz[finite], values[finite], marker=marker, s=size, color=color,
+               edgecolor='k', linewidth=0.5, zorder=3, label=label, **kwargs)
+    if infinite.any():
+        ax.scatter(f_mhz[infinite], np.full(infinite.sum(), 0.97), marker='^', s=size,
+                   color=color, edgecolor='k', linewidth=0.5, zorder=3,
+                   transform=ax.get_xaxis_transform(), clip_on=False,
+                   label=f'{label}: trapped, Q = ∞')
+    ax.set_yscale('log')
+    ax.set_xlabel('f [MHz]')
+    ax.set_ylabel(ylabel)
+    return ax
 
 
 def _maybe_show(show):

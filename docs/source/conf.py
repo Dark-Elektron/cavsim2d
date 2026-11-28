@@ -32,11 +32,6 @@ extensions = [
     'sphinx.ext.intersphinx',
     'sphinx.ext.coverage',
     'sphinx.ext.doctest',
-    'numpydoc',
-    # numpydoc otherwise emits an autosummary "Methods" table per class, whose
-    # per-method stub pages aren't generated (no autosummary generator wired),
-    # producing a flood of "stub file not found" warnings. autodoc already lists
-    # the members via `:members:`, so turn the duplicate table off.
     'sphinx.ext.mathjax',
     'sphinx.ext.inheritance_diagram',
     'matplotlib.sphinxext.mathmpl',
@@ -50,8 +45,14 @@ extensions = [
 templates_path = ['_templates']
 bibtex_bibfiles = ['../references/refs.bib']
 
-# See the numpydoc note in the extensions list above.
-numpydoc_show_class_members = False
+# NumPy-style docstrings are parsed by napoleon. numpydoc is not used: the
+# sphinx-immaterial theme does not support it.
+# The run_* methods list the keys of their config dict under "Recognised keys".
+# That section renders like the parameters but as a field of its own, so the
+# keys are not checked against the signature, which takes the whole dict.
+# "Access" (the namespaces' attribute lists) renders as a rubric; as a plain
+# docstring heading autosectionlabel gave every namespace the same label.
+napoleon_custom_sections = [('Recognised keys', 'params_style'), 'Access']
 # Missing internal deps shouldn't fail an autodoc import of the public API.
 autodoc_mock_imports = []
 

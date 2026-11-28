@@ -51,6 +51,62 @@ def save_tune_result(d, folder, filename):
         file.write(json.dumps(d, indent=4, separators=(',', ': ')))
 
 
+def _per_variable(value, n_vars, what):
+    """*value* (a number or a list) as one float per variable."""
+    values = np.atleast_1d(np.asarray(value, dtype=float)).ravel()
+    if values.size == 1:
+        return [float(values[0])] * n_vars
+    if values.size != n_vars:
+        raise ValueError(f"uq_config: {what} has {values.size} values for {n_vars} "
+                         f"variables; give one per variable, or a single value.")
+    return [float(v) for v in values]
+
+
+def perturbation_spec(uq_config, n_vars):
+    """How a ``uq_config`` perturbs its variables: ``(kind, magnitudes)``.
+
+    *kind* is ``'add'`` (the parameter becomes ``x + d``, in the parameter's own
+    unit) or ``'mul'`` (``x * (1 + d)``, *d* a fraction). The magnitudes, one per
+    variable, are ``delta``, or the second entry of ``perturbation_mode``; both
+    may be given only if they agree. The default is ``'add'``, and ``delta``
+    defaults to 0.01. Every UQ path (eigenmode, wakefield, multicell, tuning)
+    reads the spread through this one function, so a config means the same
+    thing in each. The config itself is not modified.
+    """
+    mode = uq_config.get('perturbation_mode')
+    kind, mode_magnitude = 'add', None
+    if mode is not None:
+        if isinstance(mode, str):
+            kind = mode
+        else:
+            mode = list(mode)
+            if not mode:
+                raise ValueError("uq_config['perturbation_mode'] is empty; use "
+                                 "['add', d] or ['mul', d].")
+            kind = mode[0]
+            if len(mode) > 1:
+                mode_magnitude = mode[1]
+    kind = str(kind).strip().lower()
+    if kind not in ('add', 'mul'):
+        raise ValueError(f"uq_config['perturbation_mode'] must be 'add' (x + d) or "
+                         f"'mul' (x * (1 + d)), got {kind!r}.")
+
+    delta = uq_config.get('delta')
+    if mode_magnitude is not None and delta is not None:
+        a = _per_variable(mode_magnitude, n_vars, "perturbation_mode[1]")
+        b = _per_variable(delta, n_vars, "'delta'")
+        if not np.allclose(a, b):
+            raise ValueError(
+                f"uq_config gives the spread twice, as 'delta' = {delta!r} and in "
+                f"'perturbation_mode' = {mode!r}, and they differ. Give it once: "
+                f"'delta' for the size, and 'perturbation_mode': '{kind}' for the kind.")
+    magnitude = mode_magnitude if mode_magnitude is not None else delta
+    if magnitude is None:
+        magnitude = 0.01
+    return kind, _per_variable(magnitude, n_vars,
+                               "'delta'" if mode_magnitude is None else "perturbation_mode[1]")
+
+
 def expand_cells(cav: dict, cells):
     """
     Given shape['n_cells'], expand 'all' to every half-cell:
@@ -145,15 +201,7 @@ def perturb_half_cells(cav, config):
     if isinstance(variables, str):
         variables = [variables]
 
-    if 'perturbation_mode' not in uq_config:
-        uq_config['perturbation_mode'] = ['add', uq_config.get('delta', 0.01)]
-    mode = uq_config['perturbation_mode']
-    if len(mode) < 2:
-        mode.append(uq_config.get('delta', 0.01))
-
-    deltas_per_var = mode[1]
-    if not isinstance(deltas_per_var, (list, tuple, np.ndarray)):
-        deltas_per_var = [deltas_per_var] * len(variables)
+    kind, deltas_per_var = perturbation_spec(uq_config, len(variables))
 
     base = cav.half_cells()
     spec = half_cell_free_variables(cav.n_cells, variables)
@@ -170,7 +218,7 @@ def perturb_half_cells(cav, config):
         hc = np.array(base, dtype=float)
         for (label, col, rows), d in zip(spec, node):
             for row in rows:
-                if mode[0] == 'add':
+                if kind == 'add':
                     hc[row, col] += d
                 else:
                     hc[row, col] *= (1 + d)
@@ -203,12 +251,7 @@ def perturb_half_cells_independent(cav, config):
     if isinstance(variables, str):
         variables = [variables]
 
-    mode = uq_config.get('perturbation_mode', ['add', uq_config.get('delta', 0.01)])
-    if len(mode) < 2:
-        mode = [mode[0], uq_config.get('delta', 0.01)]
-    deltas_per_var = mode[1]
-    if not isinstance(deltas_per_var, (list, tuple, np.ndarray)):
-        deltas_per_var = [deltas_per_var] * len(variables)
+    kind, deltas_per_var = perturbation_spec(uq_config, len(variables))
 
     base = np.asarray(cav.half_cells(), dtype=float)
     n_rows = 2 * cav.n_cells
@@ -230,7 +273,7 @@ def perturb_half_cells_independent(cav, config):
         for col in cols:
             for row in range(n_rows):
                 d = next(vals)
-                if mode[0] == 'add':
+                if kind == 'add':
                     hc[row, col] += d
                 else:
                     hc[row, col] *= (1.0 + d)
@@ -292,37 +335,17 @@ def generate_perturbed_shapes(shape: dict,
 def perturb_geometry(cav, eigenmode_config):
 
     uq_config = eigenmode_config['uq_config']
-    uq_vars = uq_config['variables']
-    # which_cell = uq_config['cell']
+    node_type = uq_config['method']
 
-    method = uq_config['method']
-    if 'perturbation_mode' not in uq_config:
-        # default: additive perturbation with bound from delta or 0.01
-        uq_config['perturbation_mode'] = ['add', uq_config.get('delta', 0.01)]
-
-    perturbation_mode = uq_config['perturbation_mode']
-    if len(perturbation_mode) < 2:
-        perturbation_mode.append(uq_config.get('delta', 0.01))
-
-    if not isinstance(perturbation_mode[1], list):
-        perturbation_mode[1] = [perturbation_mode[1]] * len(uq_vars)
-
-    # cells = which_cell
-    variables = uq_vars
-    mode = perturbation_mode
-    node_type = method
-
-    # get perturbed variables
-    # get perturbed variables
     uq_parameters = uq_config['variables']
     if isinstance(uq_parameters, str):
         uq_parameters = [uq_parameters]
 
-    # Map deltas to expanded variables
-    config_deltas = uq_config.get('delta', 0.01)
-    if not isinstance(config_deltas, (list, np.ndarray, list)):
-        config_deltas = [config_deltas] * len(uq_parameters)
-        
+    # One spread per variable, from 'delta' or perturbation_mode, read the same
+    # way as on every other UQ path. (This path used to overwrite the magnitude
+    # in perturbation_mode with 'delta', or with 0.01 when 'delta' was absent.)
+    kind, config_deltas = perturbation_spec(uq_config, len(uq_parameters))
+
     if uq_config.get('cell', 'all') == 'all':
         # Ask the model which parameter slots each variable names. The old code
         # substring-matched the variable against parameter keys, which found
@@ -339,10 +362,8 @@ def perturb_geometry(cav, eigenmode_config):
         full_delta = config_deltas
 
     k = len(perturbed_vars)
-    mode[1] = full_delta
-
-    deltas, weights = generate_nodes(k, mode[1], node_type)
-    perturbed_cavs_dict = apply_perturbation(cav, deltas, perturbed_vars, mode[0])
+    deltas, weights = generate_nodes(k, full_delta, node_type)
+    perturbed_cavs_dict = apply_perturbation(cav, deltas, perturbed_vars, kind)
 
     return perturbed_cavs_dict, np.atleast_2d(weights).T
 

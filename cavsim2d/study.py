@@ -1,3 +1,4 @@
+from __future__ import annotations
 import copy
 from pathlib import Path
 from cavsim2d.models.base import Cavity
@@ -96,8 +97,10 @@ class Study(StudyPlotting):
     folder in use.
     """
 
-    def __init__(self, folder, name=None, cavities_list=None, names_list=None, overwrite=False,
-                 _skip_project_init=False):
+    def __init__(self, folder: str | os.PathLike, name: str | None = None,
+                 cavities_list: list[Cavity] | None = None,
+                 names_list: list[str] | None = None, overwrite: bool = False,
+                 _skip_project_init: bool = False) -> None:
         """Constructs all the necessary attributes of the Cavity object
 
         Parameters
@@ -213,7 +216,8 @@ class Study(StudyPlotting):
             view.shape_space[nm] = getattr(tc, 'shape', None)
         return view
 
-    def add_cavity(self, cavs, names=None, plot_labels=None):
+    def add_cavity(self, cavs: Cavity | list[Cavity], names: str | list[str] | None = None,
+                   plot_labels: str | list[str] | None = None) -> None:
         """
         Adds cavity to cavities
         Parameters
@@ -371,7 +375,8 @@ class Study(StudyPlotting):
     # -- Persistence --------------------------------------------------------
 
     @classmethod
-    def load(cls, project_dir, models=None, name='cavities'):
+    def load(cls, project_dir: str | os.PathLike, models: dict[str, type] | None = None,
+             name: str = 'cavities') -> Study:
         """Reconstruct a Study from a saved project directory.
 
         Scans ``project_dir`` for cavity folders (each carries a
@@ -463,18 +468,22 @@ class Study(StudyPlotting):
         """
         self.name = name
 
-    def save(self, project_folder, overwrite=False):
-        """
-        Set folder to save cavity analysis results
+    def save(self, project_folder: str | os.PathLike, overwrite: bool = False) -> None:
+        """Set the folder the study writes its results to, and create it.
+
+        The study folder is ``<project_folder>/<study name>``, or
+        *project_folder* itself when its last component already is the study
+        name.
 
         Parameters
         ----------
-        files_path: str
-            Save project directory
-
-        Returns
-        -------
-
+        project_folder : str
+            Folder that holds the study folder.
+        overwrite : bool
+            Delete an existing study folder and start afresh. Only a folder that
+            holds nothing but cavsim2d output is deleted; anything else raises.
+            Without it (the default), an existing folder and its results are
+            kept.
         """
 
         if project_folder is None:
@@ -527,12 +536,14 @@ class Study(StudyPlotting):
         shutil.rmtree(path)
         return False
 
-    def run_tune(self, tune_config=None, **kwargs):
-        """
+    def run_tune(self, tune_config: dict | None = None, **kwargs) -> Study:
+        """Tune every cavity in the study to its target frequency.
 
         Parameters
         ----------
-        tune_config: dict
+        tune_config : dict
+            The tune settings, with the keys listed under *Recognised keys*.
+            For example:
 
             .. code-block:: python
 
@@ -546,8 +557,9 @@ class Study(StudyPlotting):
                             'rerun': True
                         }
 
-            Each key of ``cell_type`` is a cell type (``'mid-cell'``,
-            ``'end-cell'``, ``'single-cell'``) and each value is the tune
+            Each key of ``cell_type`` is a cell type (``'mid-cell'``, which is
+            also the only cell of a one-cell cavity, ``'end-cell'``,
+            ``'end-cell-left'``, ``'end-cell-right'``) and each value is the tune
             variable(s) for that cell type — either a single string
             (``'Req'``) or a list (``['Req', 'L']``). Multiple cell types
             are tuned consecutively in the order they appear; each stage's
@@ -555,13 +567,15 @@ class Study(StudyPlotting):
 
             The older ``'parameters'``/``'cell_types'`` pair is still accepted
             and converted to ``cell_type``.
+        **kwargs
+            Any of the keys, overriding the same key in *tune_config*.
 
         Recognised keys
         ---------------
-        freqs (alias ``freq``) : float | list
+        freqs : float | list
             Target frequency in MHz (a scalar for all cavities, or one per cavity).
             Unset, each elliptical cavity is tuned to the pi-mode estimate c/(4L)
-            of its half-cell length, with a warning.
+            of its half-cell length, with a warning. Alias: ``freq``.
         cell_type : dict
             ``{cell type: tune variable(s)}`` as above. A tune variable is any
             name the model exposes via ``cav.tune_variables()`` (e.g. ``'Req'``,
@@ -573,12 +587,13 @@ class Study(StudyPlotting):
         rerun : bool
             Recompute even if a tuned result exists (default True). ``False``
             keeps the finished tunes of unchanged cavities and tunes the rest.
-        force (alias ``overwrite``) : bool
+        force : bool
             Answer yes to the question asked before existing results are replaced
-            or results computed for another geometry are deleted.
-        tol (alias ``tolerance``) : float
+            or results computed for another geometry are deleted. Alias:
+            ``overwrite``.
+        tol : float
             Frequency tolerance [MHz]: the secant stops once the frequency is this
-            close to the target (default 1e-4).
+            close to the target (default 1e-4). Alias: ``tolerance``.
         maxiter : int
             Maximum secant iterations per stage.
         eigenmode_config : dict
@@ -592,7 +607,8 @@ class Study(StudyPlotting):
 
         Returns
         -------
-
+        Study
+            This study. Each cavity's tuned version is then ``cav.tuned``.
         """
 
         # Config keys may also be passed as kwargs; kwargs override the dict.
@@ -692,14 +708,15 @@ class Study(StudyPlotting):
                 cav.get_ngsolve_tune_res()
             self.tune_results[cav.name] = cav.tune_results
 
-    def run_eigenmode(self, eigenmode_config=None, **kwargs):
-        """
-        Runs the eigenmode analysis with the given configuration.
+    def run_eigenmode(self, eigenmode_config: dict | None = None,
+                      **kwargs) -> StudyEigenmode:
+        """Solve the eigenmodes of every cavity in the study.
 
         Parameters
         ----------
         eigenmode_config : dict
-            Configuration for running the eigenmode analysis. Example structure:
+            The eigenmode settings, with the keys listed under *Recognised keys*.
+            For example:
 
             .. code-block:: python
 
@@ -726,6 +743,8 @@ class Study(StudyPlotting):
                         'cell_complexity': 'simplecell'
                     }
                 }
+        **kwargs
+            Any of the keys, overriding the same key in *eigenmode_config*.
 
         Recognised keys
         ---------------
@@ -734,17 +753,18 @@ class Study(StudyPlotting):
         rerun : bool
             Recompute even if results already exist (default True). ``False``
             keeps the results of unchanged cavities and computes the rest.
-        force (alias ``overwrite``) : bool
+        force : bool
             Answer yes to the question asked before existing results are replaced
-            or results computed for another geometry are deleted.
+            or results computed for another geometry are deleted. Alias:
+            ``overwrite``.
         boundary_conditions : str
             Two-character wall condition, e.g. ``'mm'`` (magnetic-magnetic),
             ``'ee'``, ``'me'``.
         polarisation : str | int | list
             Azimuthal mode(s) to solve: ``'monopole'``/0, ``'dipole'``/1,
             ``'quadrupole'``/2, … or a list of them.
-        n_modes (alias ``nmodes``) : int
-            Number of eigenmodes to compute.
+        n_modes : int
+            Number of eigenmodes to compute. Alias: ``nmodes``.
         mode_of_interest : int | list | dict
             1-based index (or list, or per-polarisation dict) of the mode(s) the
             reported QOIs refer to. Defaults to the accelerating pi-mode.
@@ -762,8 +782,9 @@ class Study(StudyPlotting):
 
         Returns
         -------
-        None
-
+        StudyEigenmode
+            The study's eigenmode namespace, ``study.eigenmode``, for reading and
+            plotting the results.
         """
 
         # Config keys may also be passed as kwargs; kwargs override the dict.
@@ -841,12 +862,15 @@ class Study(StudyPlotting):
                 self.uq_nodes[cav.name] = cav.uq_nodes
                 self.uq_fm_results_all_modes[cav.name] = cav.uq_fm_results_all_modes
 
-    def run_wakefield(self, wakefield_config=None, **kwargs):
-        """
+    def run_wakefield(self, wakefield_config: dict | None = None,
+                      **kwargs) -> StudyWakefield:
+        """Run the ABCI wakefield analysis of every cavity in the study.
 
         Parameters
         ----------
-        wakefield_config:
+        wakefield_config : dict
+            The wakefield settings, with the keys listed under *Recognised keys*.
+            For example:
 
             .. code-block:: python
 
@@ -880,6 +904,8 @@ class Study(StudyPlotting):
                     'rerun': True,
                     'operating_points': op_points,
                 }
+        **kwargs
+            Any of the keys, overriding the same key in *wakefield_config*.
 
         Recognised keys
         ---------------
@@ -896,9 +922,10 @@ class Study(StudyPlotting):
         rerun : bool
             Recompute even if results exist (default True). ``False`` keeps the
             results of unchanged cavities and computes the rest.
-        force (alias ``overwrite``) : bool
+        force : bool
             Answer yes to the question asked before existing results are replaced
-            or results computed for another geometry are deleted.
+            or results computed for another geometry are deleted. Alias:
+            ``overwrite``.
         MT : int
             ABCI time steps per mesh cell (clamped to 19, ABCI's limit).
         DDR_SIG, DDZ_SIG : float
@@ -919,7 +946,9 @@ class Study(StudyPlotting):
 
         Returns
         -------
-
+        StudyWakefield
+            The study's wakefield namespace, ``study.wakefield``, for reading and
+            plotting the results.
         """
 
         # Config keys may also be passed as kwargs; kwargs override the dict.
@@ -1117,16 +1146,22 @@ class Study(StudyPlotting):
             self._optimisation_solver = OptimisationSolver(self)
         return self._optimisation_solver
 
-    def run_optimisation(self, optimisation_config, resume=False):
+    def run_optimisation(self, optimisation_config: dict,
+                         resume: bool = False) -> OptimisationSolver:
         """Run a multi-objective shape optimisation.
 
-        Pass ``resume=True`` to continue an interrupted run: the solver
-        picks up from the last completed generation table under
-        ``<project>/optimisation/generations/`` and reuses any candidate
-        simulation results already written to disk.
+        Parameters
+        ----------
+        optimisation_config : dict
+            The optimisation settings, with the keys listed under *Recognised
+            keys*.
+        resume : bool
+            Continue an interrupted run: the solver picks up from the last
+            completed generation table under ``<project>/optimisation/generations/``
+            and reuses any candidate simulation results already written to disk.
 
-        Recognised keys of ``optimisation_config``
-        ------------------------------------------
+        Recognised keys
+        ---------------
         bounds : dict
             ``{variable: [min, max]}`` search box for each free variable (mm).
         objectives : list
@@ -1136,11 +1171,12 @@ class Study(StudyPlotting):
             ``[low, ..., high]`` frequency window as a third element.
         initial_points : int
             Size of the initial population.
-        no_of_generation (alias ``no_of_generations``) : int
-            Number of generations to evolve.
+        no_of_generation : int
+            Number of generations to evolve. Alias: ``no_of_generations``.
         method : str
             Optimiser, e.g. ``'DE'`` (differential evolution), ``'NSGA2'``.
-        mutation_factor, crossover_factor, elites_for_crossover, chaos_factor,
+        mutation_factor, crossover_factor, elites_for_crossover, chaos_factor : float
+            Evolutionary-operator controls.
         mutation_sigma, eta_sbx : float
             Evolutionary-operator controls.
         weights : list
@@ -1151,6 +1187,11 @@ class Study(StudyPlotting):
             Optional per-candidate tuning (see :meth:`run_tune` keys).
         resume : bool
             Same as the ``resume`` argument.
+
+        Returns
+        -------
+        OptimisationSolver
+            The optimisation namespace, ``study.optimisation``.
         """
         validate_optimisation_config(optimisation_config)
         return self.optimisation.run(optimisation_config, resume=resume)
@@ -1207,7 +1248,7 @@ class Study(StudyPlotting):
 
         return results
 
-    def summary(self, tuned='auto'):
+    def summary(self, tuned: str | bool = 'auto') -> pd.DataFrame:
         """Fundamental-mode QOIs for all cavities as a DataFrame, indexed by
         cavity name. In Jupyter it renders as an HTML table; elsewhere use
         ``.to_string()`` / ``.to_markdown()``. Requires eigenmode results

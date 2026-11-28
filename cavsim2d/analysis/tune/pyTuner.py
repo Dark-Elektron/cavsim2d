@@ -1,12 +1,14 @@
 import json
 import os.path
+from contextlib import contextmanager
 
 import numpy as np
 import pandas as pd
 from scipy.optimize import root_scalar
 
 from cavsim2d.utils.printing import error, suppress_errors, warning
-from cavsim2d.utils.quadrature import cn_gauss, cn_leg_05_2, quad_stroud3, weighted_mean_obj
+from cavsim2d.utils.quadrature import generate_nodes, weighted_mean_obj
+from cavsim2d.utils.shapes import perturbation_spec
 from cavsim2d.solvers.NGSolve.eigen_ngsolve import NGSolveMEVP
 from cavsim2d.solvers.eigenmode_result import monopole_dir
 
@@ -41,6 +43,76 @@ def _step_eigenmode_config(tune_config, **extra):
     if mesh:
         cfg['mesh_config'] = dict(mesh)
     return cfg or None
+
+
+_HALF_CELL_VARS = ('A', 'B', 'a', 'b', 'Ri', 'L', 'Req')
+
+
+def _cell_slots(cav, name):
+    """The parameter slots a tuning value of *name* is written to.
+
+    A one-cell cavity is built from its two end halves (``half_cells()``), so its
+    mid-cell slot alone (``A_m``) moves nothing: a mid-cell value goes to the
+    cell's halves as well, with the mid-cell slot kept in step. The optimiser
+    resolves a one-cell variable the same way. Every other variable is its own
+    slot.
+    """
+    if (getattr(cav, 'uses_cell_suffixes', False) and name.endswith('_m')
+            and int(getattr(cav, 'n_cells', 1) or 1) == 1):
+        bare = name[:-2]
+        return [name] + [f'{bare}{s}' for s in ('_el', '_er')
+                         if f'{bare}{s}' in cav.parameters]
+    return [name]
+
+
+@contextmanager
+def _stage_geometry(cav, bp):
+    """Hold *cav* in the geometry of one tuning stage while the block runs.
+
+    The eigensolver meshes ``cav.profile()``, which reads ``n_cells``,
+    ``beampipe`` and the per-cell parameters live (not the reduced ``.geo`` that
+    ``create(mode=...)`` writes), so the stage geometry is set on the cavity and
+    put back afterwards. Every stage solves one cell, with the stage's own beam
+    pipe (*bp*): a mid-cell stage on a cavity built with ``beampipe='both'`` would
+    otherwise solve a pipe-loaded cell and tune it to the wrong ``Req``.
+
+    One cell is built from its two END halves, so the halves are pinned too:
+
+    - a mid-cell stage (``bp='none'``) of a multicell cavity solves the periodic
+      mid cell, both halves taking the mid-cell parameters. Without this it solved
+      a cell of the end halves: a mid-cell variable other than the shared ``Req``
+      moved nothing, and ``Req`` was tuned for the end cells' shape wherever it
+      differs from the mid cell's. A one-cell cavity is solved as it is.
+    - an end-cell stage (``bp='left'``/``'right'``) solves cell 1 of the real
+      cavity in isolation, beampipe | end-cup | equator | mid-cup | iris, with PMC
+      at the outer iris plane: the opposite half takes the mid-cell parameters, or
+      the stage would solve the end cell mirrored onto itself.
+    """
+    orig_n_cells = cav.n_cells
+    orig_beampipe = getattr(cav, 'beampipe', None)
+    pinned = {}
+    if getattr(cav, 'uses_cell_suffixes', False):
+        if bp in ('left', 'right'):
+            ends = ('_er',) if bp == 'left' else ('_el',)
+        elif int(orig_n_cells or 1) >= 2:
+            ends = ('_el', '_er')
+        else:
+            ends = ()
+        names = getattr(cav, 'HALF_CELL_VARS', _HALF_CELL_VARS)
+        pinned = {f'{n}{e}': cav.parameters[f'{n}{e}'] for e in ends for n in names
+                  if f'{n}{e}' in cav.parameters and f'{n}_m' in cav.parameters}
+    cav.n_cells = 1
+    if orig_beampipe is not None:
+        cav.beampipe = bp
+    for key in pinned:
+        cav.parameters[key] = cav.parameters[key[:key.rindex('_')] + '_m']
+    try:
+        yield
+    finally:
+        cav.n_cells = orig_n_cells
+        if orig_beampipe is not None:
+            cav.beampipe = orig_beampipe
+        cav.parameters.update(pinned)
 
 
 class PyTuneNGSolve:
@@ -95,7 +167,11 @@ class PyTuneNGSolve:
         self.abs_err_list = []
         self.convergence_list = []
 
-        x0 = cav.get_tune_value(self.tune_var)
+        # The slots each trial value is written to: the variable itself, or, for
+        # a mid-cell variable of a one-cell cavity, the cell's halves as well.
+        self._tune_slots = _cell_slots(cav, self.tune_var)
+        x0 = cav.get_tune_value(self._tune_slots[1] if len(self._tune_slots) > 1
+                                else self.tune_var)
         self.x0_initial = x0  # Store for sanity check in tuner
         # Secant method needs two starting points
         x1 = x0 * 1.05  # 5% perturbation
@@ -216,7 +292,8 @@ class PyTuneNGSolve:
 
     def tune_function(self, x):
         x_val = float(x if isinstance(x, (float, int, np.floating)) else x[0])
-        self.cav.set_tune_value(self.tune_var, x_val)
+        for slot in getattr(self, '_tune_slots', [self.tune_var]):
+            self.cav.set_tune_value(slot, x_val)
         self.tv_list.append(x_val)
         if not hasattr(self, '_valid_mask'):
             self._valid_mask = []
@@ -296,59 +373,18 @@ class PyTuneNGSolve:
         """Solve the stage geometry once, on the caller's mesh. True on success.
 
         *freq_only* solves for the frequency alone; otherwise it is the full
-        default solve (QOIs and fields).
+        default solve (QOIs and fields). See :func:`_stage_geometry` for the cell
+        each stage solves.
         """
-        orig_n_cells = self.cav.n_cells
-        orig_beampipe = getattr(self.cav, 'beampipe', None)
-        self.cav.n_cells = 1
-        # The eigensolver meshes cav.profile(), which reads cav.beampipe /
-        # cav.n_cells — NOT the reduced .geo that create(mode=...) just
-        # wrote. Without this override a mid-cell tune on a cavity built
-        # with beampipe='both' would solve a single cell WITH both
-        # beampipes (a different, beampipe-loaded frequency) instead of the
-        # bare periodic mid-cell, converging on the wrong Req. Pin the
-        # cavity's geometry context to this stage's intended beampipe for
-        # the duration of the solve.
-        if orig_beampipe is not None:
-            self.cav.beampipe = bp
-
-        # ...and pin the OPPOSITE end cell to the mid cell for the same
-        # reason. profile() reads self.parameters live, and for n_cells=1
-        # half_cells() returns [end_l, end_r] -- so without this the end-cell
-        # stage solves end+end (the end cell mirrored onto itself) and never
-        # sees the mid cup it actually adjoins. That is the model
-        # write_endcell_tune_geometry was written to avoid, and its
-        # substitution was being discarded because the solver meshes
-        # profile() rather than the .geo create() just wrote.
-        #
-        # The result is cell 1 of the real cavity in isolation:
-        #   beampipe | end-cup | equator | mid-cup | iris
-        # with PMC at the outer iris plane -- both cut planes are genuine
-        # pi-mode symmetry planes.
-        orig_end_params = None
-        if endcell_tune:
-            other = '_er' if bp == 'left' else '_el'
-            keys = [f'{n}{other}' for n in
-                    ('A', 'B', 'a', 'b', 'Ri', 'L', 'Req')]
-            orig_end_params = {k: self.cav.parameters[k]
-                               for k in keys if k in self.cav.parameters}
-            for k in orig_end_params:
-                self.cav.parameters[k] = self.cav.parameters[
-                    f'{k[:-len(other)]}_m']
-        try:
-            if freq_only:
-                cfg = _step_eigenmode_config(self.tune_config, freq_only=True)
-            else:
-                cfg = _step_eigenmode_config(self.tune_config)
-            res = ngsolve_mevp.solve(self.cav, eigenmode_config=cfg)
-        except Exception:
-            res = False
-        finally:
-            self.cav.n_cells = orig_n_cells
-            if orig_beampipe is not None:
-                self.cav.beampipe = orig_beampipe
-            if orig_end_params:
-                self.cav.parameters.update(orig_end_params)
+        if freq_only:
+            cfg = _step_eigenmode_config(self.tune_config, freq_only=True)
+        else:
+            cfg = _step_eigenmode_config(self.tune_config)
+        with _stage_geometry(self.cav, bp):
+            try:
+                res = ngsolve_mevp.solve(self.cav, eigenmode_config=cfg)
+            except Exception:
+                res = False
         return bool(res)
 
     def _degenerate_penalty(self, x_val):
@@ -415,7 +451,14 @@ def run_tune_uq(cav, tune_config):
             "only. Tune without uq_config, then run a multicell UQ on cav.tuned.")
 
     uq_vars = uq_config['variables']
-    delta = uq_config.get('delta', [0.05] * len(uq_vars))
+    if isinstance(uq_vars, str):
+        uq_vars = [uq_vars]
+    # The spread means here what it means on every other UQ path: 'delta' is
+    # added to the parameter, in its own unit, unless perturbation_mode says
+    # 'mul'. (This step used to scale the parameter by 1 + delta whatever the
+    # config said, so the same uq_config meant mm in an eigenmode UQ and a
+    # fraction in a robust tune.)
+    kind, delta = perturbation_spec(uq_config, len(uq_vars))
     method = uq_config.get('method', ['Quadrature', 'Stroud3'])
 
     # Resolve bare variable names (A, B, ...) to the suffixed parameters
@@ -442,23 +485,15 @@ def run_tune_uq(cav, tune_config):
     bp_map = {'_m': 'none', '_el': 'left', '_er': 'right'}
     bp = bp_map.get(suffix, 'none')
 
-    # Quadrature nodes / weights.
+    # Nodes and weights from the same generator as eigenmode and wakefield UQ,
+    # so every rule those accept ('Stroud3', 'Stroud5', ['normal', N], ...) works
+    # here too. Each node is a vector of offsets, one per variable.
     rdim = len(resolved_vars)
-    method_name = method[1].lower() if len(method) > 1 else 'stroud3'
-    if method_name == 'stroud3':
-        nodes_, weights_, _ = quad_stroud3(rdim, 1)
-        nodes_ = 2. * nodes_ - 1.
-    elif method_name == 'stroud5':
-        nodes_, weights_ = cn_leg_05_2(rdim)
-    elif method_name == 'gaussian':
-        nodes_, weights_ = cn_gauss(rdim, 2)
-    else:
-        warning(f'UQ integration method {method!r} not recognised; '
-                'defaulting to Stroud3.')
-        nodes_, weights_, _ = quad_stroud3(rdim, 1)
-        nodes_ = 2. * nodes_ - 1.
+    offsets, weights_ = generate_nodes(rdim, delta, method)
+    offsets = [np.asarray(v, dtype=float).reshape(rdim) for v in offsets]
+    weights_ = np.atleast_2d(np.asarray(weights_, dtype=float)).T
 
-    n_sims = nodes_.shape[1]
+    n_sims = len(offsets)
     base_params = dict(cav.parameters)
     freqs = []
 
@@ -469,28 +504,33 @@ def run_tune_uq(cav, tune_config):
     # slot in `parameters` (a spline's 'p3_r' lives inside a control point).
     base_values = {rvar: cav.get_tune_value(rvar) for rvar in resolved_vars}
 
+    def _node_value(i, j):
+        """The value of variable *i* at node *j*."""
+        x, d = base_values[resolved_vars[i]], offsets[j][i]
+        return x + d if kind == 'add' else x * (1 + d)
+
+    node_values = [[_node_value(i, j) for i in range(rdim)] for j in range(n_sims)]
+
     with suppress_errors('Parameter set leads to degenerate geometry'):
         for j in range(n_sims):
             # Perturb in-place; cav is restored after the loop.
             for i, rvar in enumerate(resolved_vars):
-                cav.set_tune_value(
-                    rvar, base_values[rvar] * (1 + delta[i] * nodes_[i, j]))
+                for slot in _cell_slots(cav, rvar):
+                    cav.set_tune_value(slot, node_values[j][i])
 
             ok = False
-            orig_n_cells = cav.n_cells
-            cav.n_cells = 1
-            # End-cell UQ uses the hybrid (end-cell + adjacent mid-cell half)
-            # geometry for the same reason the non-UQ tune path does.
+            # Each node is solved in the same stage geometry as a tuning step
+            # without UQ (see _stage_geometry); the nodes used to keep the
+            # cavity's own beam pipes and end halves.
             uq_tune_mode = 'tune-endcell' if bp in ('left', 'right') else 'tune'
             try:
                 cav.create(1, bp, mode=uq_tune_mode)
-                ok = bool(ngsolve_mevp.solve(
-                    cav, eigenmode_config=_step_eigenmode_config(tune_config)))
+                with _stage_geometry(cav, bp):
+                    ok = bool(ngsolve_mevp.solve(
+                        cav, eigenmode_config=_step_eigenmode_config(tune_config)))
             except Exception as e:
                 warning(f'UQ node {j} failed to solve ({e!r}); dropping from quadrature.')
                 ok = False
-            finally:
-                cav.n_cells = orig_n_cells
 
             if ok:
                 with open(os.path.join(monopole_dir(eigenmode_dir), 'qois.json')) as f:
@@ -500,8 +540,11 @@ def run_tune_uq(cav, tune_config):
                 freqs.append(np.nan)
 
     # Restore the base parameters so the outer tune loop continues from
-    # the same state it entered with.
+    # the same state it entered with. Through the accessor as well: a variable
+    # inside a control point is a list that set_tune_value changed in place.
     cav.parameters.update(base_params)
+    for rvar, value in base_values.items():
+        cav.set_tune_value(rvar, value)
 
     freqs_arr = np.array(freqs, dtype=float).reshape(-1, 1)
     if np.isnan(freqs_arr).all():
@@ -532,8 +575,7 @@ def run_tune_uq(cav, tune_config):
         'weight': [float(w) for w in np.asarray(weights_).ravel()],
     }
     for i, rv in enumerate(resolved_vars):
-        debug_rows[rv] = [float(base_params[rv] * (1 + delta[i] * nodes_[i, j]))
-                          for j in range(n_sims)]
+        debug_rows[rv] = [float(node_values[j][i]) for j in range(n_sims)]
     debug_rows['Req_m (base)'] = [float(base_params.get('Req_m', np.nan))] * n_sims
     debug_rows['mean freq [MHz]'] = [float(mean_obj[0])] * n_sims
     pd.DataFrame(debug_rows).to_csv(os.path.join(eigenmode_dir, 'uq_nodes.csv'),

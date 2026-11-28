@@ -122,3 +122,36 @@ def test_sweep_works_on_a_native_only_custom_model(project_dir):
     assert len(sw.cavities_list) == 2
     assert all(c.geo_filepath is None and c.profile() is not None
                for c in sw.cavities_list)
+
+
+# --- plotting a sweep ---------------------------------------------------------
+
+def test_plot_sweep_draws_each_qoi_against_the_swept_variable(project_dir):
+    """study.plot_sweep: one panel per QOI, one line per value of the other swept
+    variable, picked automatically when the sweep varies exactly two."""
+    sw = Study(project_dir).sweep(_pillbox(), {'Req': [95, 105], 'Ri': [18, 20]})
+    sw.run_eigenmode({'polarisation': 'monopole', 'mesh_config': {'h': 15, 'p': 2}})
+
+    axes = sw.plot_sweep('Req', ['freq [MHz]', 'R/Q [Ohm]'], show=False)
+    assert set(axes) == {'freq [MHz]', 'R/Q [Ohm]'}
+    lines = axes['freq [MHz]'].get_lines()
+    assert len(lines) == 2                                  # one per Ri
+    for line in lines:
+        x, y = line.get_data()
+        assert list(x) == [95, 105]
+        assert y[0] > y[1]                                  # a wider cell resonates lower
+
+    single = sw.plot_sweep('Req', show=False)               # default QOI, one Axes
+    assert single.get_ylabel()
+
+    with pytest.raises(ValueError, match='not a swept variable'):
+        sw.plot_sweep('L', show=False)
+    with pytest.raises(ValueError, match='no eigenmode results named'):
+        sw.plot_sweep('Req', 'nonsense', show=False)
+
+
+def test_plot_sweep_needs_a_sweep(project_dir):
+    study = Study(project_dir)
+    study.add_cavity([_pillbox()], ['PB'])
+    with pytest.raises(ValueError, match='needs a sweep'):
+        study.plot_sweep('Req', show=False)

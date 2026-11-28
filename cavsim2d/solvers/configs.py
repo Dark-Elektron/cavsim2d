@@ -10,6 +10,7 @@ from cavsim2d.utils.config_validation import (canonicalise, register_defaults,
                                               validate_eigenmode_config,
                                               validate_multipacting_config,
                                               validate_optimisation_config,
+                                              validate_fds_config,
                                               validate_tune_config,
                                               validate_wakefield_config)
 from cavsim2d.solvers.NGSolve.eigen_ngsolve import (DEFAULT_PINVIT_MAXIT, DEFAULT_PINVIT_TOL,
@@ -111,6 +112,26 @@ DEFAULT_MULTIPACTING_CONFIG, MULTIPACTING_NOTES = _documented({
 })
 
 
+DEFAULT_FDS_CONFIG, FDS_NOTES = _documented({
+    'frequencies': (None, 'REQUIRED: [f_min, f_max, n] in MHz, or a list of frequencies [MHz]'),
+    'polarisation': ('monopole', "azimuthal order: 'monopole', 'dipole', ..., m, or a list"),
+    'n_port_modes': (3, "pipe modes per family (TM, TE) and port, or {'TM': n, 'TE': n}"),
+    'beam': (None, "True or {'beta': 1, 'reference': 'auto', 'test_radius': None [mm]}: "
+                   "add the beam (generalised matrices, beam impedance)"),
+    'mesh_config': ({'h': 20, 'p': 3}, 'h: largest element [mm]; p: polynomial order'),
+    'beampipe_length': (None, "[m]; None -> the model's own default"),
+    'materials': (None, "{'quartz': {'eps_r': 3.8, 'tan_delta': 1e-4}} overrides a region "
+                        "declared with cav.add_dielectric()"),
+    'strategy': ('glued', "Assembly: 'glued' one mesh, 'coupled' one model per element "
+                          "joined through its port modes"),
+    'store_snapshots': (False, 'keep every solution of the sweep, for reduce()'),
+    'reduce': (None, "{'tol': 1e-8, 'n_snapshots': 12}: reduce (and join) after the sweep"),
+    'direct_solver': ('sparsecholesky', 'factorisation of every frequency'),
+    'progress': (True, 'progress bar over the frequencies'),
+    'rerun': (True, 'False -> keep results computed for this geometry'),
+})
+
+
 def merge_config(defaults, *overrides):
     """Complete config = defaults, overridden left-to-right.
 
@@ -134,13 +155,14 @@ def merge_config(defaults, *overrides):
 # what the code uses when the key is left out.
 DEFAULT_UQ_CONFIG, UQ_NOTES = _documented({
     'variables': (['A', 'B', 'a', 'b'], "the model's own parameter names"),
-    'delta': ([0.05, 0.05, 0.05, 0.05], 'spread per variable, added [mm]'),
-    'distribution': ('gaussian', "or 'uniform' (delta = half-width)"),
+    'delta': ([0.05, 0.05, 0.05, 0.05],
+              "spread per variable, added [mm]: the half-width of a uniform spread, "
+              "or the standard deviation for ['normal', N]"),
     'method': (['Quadrature', 'Stroud3'], "or 'Stroud5', ['normal', N], ['lhs', N]"),
     'objectives': (['monopole:freq [MHz]', 'monopole:R/Q [Ohm]',
                     'monopole:Epk/Eacc []', 'monopole:Bpk/Eacc [mT/MV/m]'],
                    "'polarisation:QoI' of every quantity gathered"),
-    'cell_type': ('mid-cell', 'simplecell: the cell block perturbed'),
+    'cell_type': ('mid-cell', 'robust tuning: the cell type whose variables vary'),
     'cell_complexity': ('simplecell', "or 'multicell': every half-cell varies"),
     'independent_half_cells': (False, 'multicell: perturb, then weld the seams'),
     'tune_config': (None, 'retune every variant before measuring'),
@@ -233,6 +255,7 @@ CONFIG_SAMPLES = {
     'multipacting': DEFAULT_MULTIPACTING_CONFIG,
     'uq': DEFAULT_UQ_CONFIG,
     'optimisation': DEFAULT_OPTIMISATION_CONFIG,
+    'fds': DEFAULT_FDS_CONFIG,
 }
 
 
@@ -244,6 +267,7 @@ CONFIG_NOTES = {
     'multipacting': MULTIPACTING_NOTES,
     'uq': UQ_NOTES,
     'optimisation': OPTIMISATION_NOTES,
+    'fds': FDS_NOTES,
 }
 
 
@@ -256,7 +280,8 @@ def config_sample(kind, show=False):
     """A fresh copy of the default config for *kind* (one of
     :data:`CONFIG_SAMPLES`), printed with what each key means when *show*."""
     key = str(kind).strip().lower()
-    key = {'optimization': 'optimisation', 'tuning': 'tune'}.get(key, key)
+    key = {'optimization': 'optimisation', 'tuning': 'tune',
+           'frequency_domain': 'fds'}.get(key, key)
     if key not in CONFIG_SAMPLES:
         close = difflib.get_close_matches(key, list(CONFIG_SAMPLES), n=1)
         hint = f" Did you mean {close[0]!r}?" if close else ''
@@ -273,7 +298,8 @@ _VALIDATORS = {'eigenmode': validate_eigenmode_config,
                'wakefield': validate_wakefield_config,
                'tune': validate_tune_config,
                'multipacting': validate_multipacting_config,
-               'optimisation': validate_optimisation_config}
+               'optimisation': validate_optimisation_config,
+               'fds': validate_fds_config}
 
 
 def _user_config(kind, config, kwargs):

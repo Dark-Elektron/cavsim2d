@@ -1,3 +1,5 @@
+from __future__ import annotations
+from collections.abc import Sequence
 from cavsim2d.models.base import Cavity
 from cavsim2d.geometry.writers.gmsh import add_line, add_point
 from cavsim2d.utils.printing import warning
@@ -6,7 +8,8 @@ import os
 from cavsim2d.geometry import Profile
 
 class Pillbox(Cavity):
-    def __init__(self, n_cells, dims, beampipe='none'):
+    def __init__(self, n_cells: int, dims: Sequence[float],
+                 beampipe: str = 'none', name: str = 'cavity') -> None:
         """A right-cylinder (pillbox) cavity, optionally multi-cell.
 
         Parameters
@@ -24,12 +27,14 @@ class Pillbox(Cavity):
               ``beampipe``.
         beampipe : {'none', 'left', 'right', 'both'}
             Which ends carry a beam pipe of length ``L_bp``.
+        name : str
+            Cavity name, which is also the name of its results folder.
 
         Examples
         --------
         >>> Pillbox(1, [100, 100, 20, 0, 50], beampipe='both')  # L=Req=100 mm
         """
-        super().__init__(n_cells, beampipe)
+        super().__init__(n_cells, beampipe=beampipe, name=name)
 
         L, Req, Ri, S, L_bp = dims
         self.n_cells = n_cells
@@ -113,20 +118,22 @@ class Pillbox(Cavity):
         return self._chained(p)
 
     def write_geometry(self, parameters, n_cells, beampipe='none', write=None, plot=False, **kwargs):
-        """
+        """Write the cavity's contour as a gmsh ``.geo`` file.
 
         Parameters
         ----------
-        file_path
-        n_cell
-        cell_par
-        beampipe
-        plot
-        kwargs
-
-        Returns
-        -------
-
+        parameters : dict
+            ``L``, ``Req``, ``Ri``, ``S`` and ``L_bp`` [mm].
+        n_cells : int
+            Number of cells.
+        beampipe : str
+            Beam pipes: ``'left'``, ``'right'``, ``'both'`` or ``'none'``.
+        write : str, optional
+            Path of the ``.geo`` file (a ``.n`` suffix is changed to ``.geo``).
+        plot : bool
+            Not applied; kept for older calls.
+        **kwargs
+            Ignored.
         """
 
         names = ['L', 'Req', 'Ri', 'S', 'L_bp']
@@ -317,5 +324,6 @@ class Pillbox(Cavity):
         """A fresh Pillbox from an unsuffixed parameter dict (L, Req, Ri, S, L_bp)."""
         dims = [float(parameters[k]) for k in ('L', 'Req', 'Ri', 'S', 'L_bp')]
         return Pillbox(self.n_cells, dims,
-                       beampipe=self.beampipe if beampipe is None else beampipe)
+                       beampipe=self.beampipe if beampipe is None else beampipe,
+                       name=self.name)
 

@@ -7,7 +7,6 @@ import shutil
 
 import numpy as np
 import pandas as pd
-from matplotlib import pyplot as plt
 from paretoset import paretoset
 from scipy.stats import qmc
 from tqdm import tqdm
@@ -20,8 +19,9 @@ from cavsim2d.processes.wakefield import (get_wakefield_objectives_value, proces
                                           run_wakefield_parallel, run_wakefield_s)
 from cavsim2d.utils.printing import done, error, info, set_verbose, suppress_errors, warning
 from cavsim2d.solvers.solver_objects import DEFAULT_WAKEFIELD_CONFIG, merge_config
+from cavsim2d.solvers.NGSolve.eigen_ngsolve import parse_polarisations
 from cavsim2d.solvers.objectives import (SEP, parse_objective, read_objective_values,
-                                         canonical_objective)
+                                         canonical_objective, objective_polarisations)
 from cavsim2d.utils.config_validation import require
 
 EIGENMODE_QOIS = {"Req", "freq [MHz]", "Epk/Eacc []", "Bpk/Eacc [mT/MV/m]", "R/Q [Ohm]", "G [Ohm]", "Q []"}
@@ -49,7 +49,16 @@ def _resolve_opt_columns(var, cell_type, cav):
         bare = var[:-2]
         _resolve_suffixed_var(f'{bare}_el', cell_type, cav)   # validates the bare name
         return [f'{bare}_el', f'{bare}_er']
-    return [_resolve_suffixed_var(var, cell_type, cav)]
+    resolved = _resolve_suffixed_var(var, cell_type, cav)
+    # A single cell has no mid-cell halves: it is built from its two end halves
+    # (only its equator radius is the mid cell's), so a mid-cell variable must
+    # move all three slots. Mapped to the mid-cell slot alone, it changed nothing,
+    # and every candidate of a one-cell optimisation was the template itself.
+    if (getattr(cav, 'uses_cell_suffixes', False) and getattr(cav, 'n_cells', 0) == 1
+            and resolved.endswith('_m')):
+        bare = resolved[:-2]
+        return [f'{bare}_m', f'{bare}_el', f'{bare}_er']
+    return [resolved]
 
 
 def _uq_col_name(obj):
@@ -570,7 +579,9 @@ class Optimisation:
         if not converged:
             info(f"Reached maximum generations ({self.ng_max}) without convergence.")
 
-        bar.update(0)
+        # Close the bar here: left open, its last refresh landed in whatever printed
+        # next (in a notebook, under the following cell's output).
+        bar.close()
         end = datetime.datetime.now()
         info("End time: ", end)
 
@@ -583,28 +594,8 @@ class Optimisation:
             except Exception as e:
                 warning(f"Could not save the hypervolume history ({e!r}); "
                         f"plot_convergence() will have nothing to show.")
-
-        if len(self.hv_history) > 1:
-            fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4))
-
-            ax1.plot(self.hv_history, marker='o')
-            ax1.set_xlabel('Generation $n$')
-            ax1.set_ylabel('Hypervolume')
-            ax1.set_title('Hypervolume indicator')
-
-            # Relative change: |HV_n - HV_{n-1}| / HV_n
-            hv = np.array(self.hv_history)
-            rel_change = np.abs(np.diff(hv)) / np.maximum(hv[1:], 1e-30)
-            ax2.plot(range(1, len(hv)), rel_change, marker='s')
-            ax2.axhline(y=self.hv_tol, color='r', linestyle='--', label=f'tol = {self.hv_tol:.0e}')
-            ax2.set_yscale('log')
-            ax2.set_xlabel('Generation $n$')
-            ax2.set_ylabel(r'$|\Delta \mathrm{HV}| / \mathrm{HV}_n$')
-            ax2.set_title('Relative HV change')
-            ax2.legend()
-
-            plt.tight_layout()
-            plt.show()
+        # The run used to draw this history itself; like every other analysis it
+        # now leaves plotting to the caller: study.optimisation.plot_convergence().
 
     def _evaluate_generation(self, n):
         """Evaluate a single generation: simulate, collect results, rank, select. Returns df or None."""
@@ -731,8 +722,9 @@ class Optimisation:
                     break
 
             if len(processed_keys) == 0:
-                error("Unfortunately, none survived. \n"
-                      "This is most likely due to all generated initial geometries being degenerate.\n"
+                error("Unfortunately, none survived: no candidate produced the objectives.\n"
+                      "Every candidate either had a degenerate geometry or failed to tune "
+                      "or to solve.\n"
                       "Check the variable bounds or increase the number of initial geometries.\n"
                       "Tune ended.")
                 return None
@@ -834,6 +826,11 @@ class Optimisation:
         # Filter by constraints
         for col, op_func, val in self.constraints:
             df = df.loc[op_func(df[col], val)]
+
+        # Record each candidate's generation as a column: the ranking below resets
+        # the index, which dropped the key that encoded it, so the saved history had
+        # no generation and plot_history(color_by_gen=True) drew one colour.
+        df['generation'] = n
 
         # Merge with global (elite archive) dataframe
         if not self.df_global.empty:
@@ -1019,8 +1016,20 @@ class Optimisation:
                 eval_cavs[key] = cav
                 parent_map[key] = key
 
-        if eval_cavs and self.eigenmode_config:
-            eig_cfg = dict(self.eigenmode_config)
+        # Eigenmode objectives need an eigenmode solve of every candidate, with the
+        # default settings when no eigenmode_config is given. (Without one, the
+        # candidates used to be left unsolved, and the run ended in "none
+        # survived" with a message blaming degenerate geometries.)
+        eig_objectives = [v for v in self.objective_vars if isinstance(v, str) and SEP in v]
+        if eval_cavs and (self.eigenmode_config or eig_objectives):
+            eig_cfg = dict(self.eigenmode_config or {})
+            # Solve every polarisation an objective names, as a UQ run does: the
+            # candidates were solved for the configured polarisation alone (the
+            # monopole by default), so a 'dipole:...' objective found nothing and
+            # every candidate was dropped.
+            eig_cfg['polarisation'] = sorted(
+                set(parse_polarisations(eig_cfg.get('polarisation', 0)))
+                | set(objective_polarisations(eig_objectives)))
             eig_cfg['target'] = run_eigenmode_s
             # On resume, let eigenmode reuse any pre-existing qois.json.
             if self.resume:

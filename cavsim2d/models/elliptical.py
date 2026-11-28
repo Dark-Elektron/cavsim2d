@@ -1,3 +1,6 @@
+from __future__ import annotations
+from collections.abc import Sequence
+from cavsim2d.geometry import Profile
 from cavsim2d.models.base import Cavity
 from cavsim2d.geometry.primitives import arcTo, lineTo
 from cavsim2d.geometry.tangency import tangent_coords, update_alpha
@@ -21,10 +24,14 @@ class EllipticalCavity(Cavity):
     uses_cell_suffixes = True
     supports_staged_qoi_tune = True
 
-    def __init__(self, n_cells=None, mid_cell=None, end_cell_left=None,
-                 end_cell_right=None, beampipe='none', name='cavity',
-                 cell_parameterisation='simplecell', color='k', plot_label=None,
-                 chain=1, spacing=None):
+    def __init__(self, n_cells: int | None = None,
+                 mid_cell: Sequence[float] | dict | None = None,
+                 end_cell_left: Sequence[float] | None = None,
+                 end_cell_right: Sequence[float] | None = None, beampipe: str = 'none',
+                 name: str = 'cavity', cell_parameterisation: str = 'simplecell',
+                 color: str = 'k', plot_label: str | None = None,
+                 chain: int | dict = 1,
+                 spacing: float | Sequence[float] | None = None) -> None:
         r"""A multi-cell elliptical cavity.
 
         Geometry / parameterisation
@@ -308,31 +315,38 @@ class EllipticalCavity(Cavity):
     def write_geometry(self, parameters, n_cells, BP, scale=1, ax=None, bc=None, tangent_check=False,
                                   ignore_degenerate=False, plot=False, write=None, dimension=False,
                                   contour=False, **kwargs):
-        """
-        Plot cavity geometry
+        """Write the cavity's contour as a gmsh ``.geo`` file.
 
         Parameters
         ----------
-        tangent_check
-        bc
-        ax
-        ignore_degenerate
-        IC: list, ndarray
-            Inner Cell geometric parameters list
-        OC: list, ndarray
-            Left outer Cell geometric parameters list
-        OC_R: list, ndarray
-            Right outer Cell geometric parameters list
-        BP: str {"left", "right", "both", "none"}
-            Specify if beam pipe is on one or both ends or at no end at all
-        n_cell: int
-            Number of cavity cells
-        scale: float
-            Scale of the cavity geometry
-
-        Returns
-        -------
-
+        parameters : dict
+            Suffixed cell parameters, ``A_m`` ... ``Req_er`` [mm].
+        n_cells : int
+            Number of cells.
+        BP : str
+            Beam pipes: ``'left'``, ``'right'``, ``'both'`` or ``'none'``. Each is
+            ``2 L_m`` long, or ``L_m`` with *dimension* or *contour*.
+        scale : float
+            Not applied; kept for older calls.
+        ax : matplotlib.axes.Axes, optional
+            Axes for the *plot* and *bc* markings; opened when not given.
+        bc : bool, optional
+            With *plot*, mark the end boundaries on *ax*.
+        tangent_check : bool
+            Passed to the tangent-line solver, which then checks its solution.
+        ignore_degenerate : bool
+            Write the file even when the iris and equator ellipses have no common
+            tangent line; by default such a parameter set is reported and nothing
+            is written.
+        plot : bool
+            With *dimension*, mark the ellipse half-axes on *ax* while the file is
+            written. The contour itself is drawn by ``cav.plot('geometry')``.
+        write : str, optional
+            Path of the ``.geo`` file (a ``.n`` suffix is changed to ``.geo``).
+        dimension, contour : bool
+            Shorten each beam pipe to ``L_m``.
+        **kwargs
+            Ignored.
         """
 
         GEO = """
@@ -1079,31 +1093,34 @@ class EllipticalCavity(Cavity):
     def write_quarter_geometry(self, parameters, bp='none', bc=None, tangent_check=False,
                                           ignore_degenerate=False, plot=False, write=None, dimension=False,
                                           contour=False, **kwargs):
-        """
-        Plot cavity geometry
+        """Write one half-cell, iris to equator, as a gmsh ``.geo`` file.
+
+        This is the tuner's mid-cell geometry. With *bp* ``'left'`` or ``'right'``
+        the half-cell is that end cell's, with a ``2 L`` beam pipe on its iris.
 
         Parameters
         ----------
-        tangent_check
-        bc
-        ax
-        ignore_degenerate
-        IC: list, ndarray
-            Inner Cell geometric parameters list
-        OC: list, ndarray
-            Left outer Cell geometric parameters list
-        OC_R: list, ndarray
-            Right outer Cell geometric parameters list
-        BP: str {"left", "right", "both", "none"}
-            Specify if beam pipe is on one or both ends or at no end at all
-        n_cell: int
-            Number of cavity cells
-        scale: float
-            Scale of the cavity geometry
-
-        Returns
-        -------
-
+        parameters : dict
+            Suffixed cell parameters [mm]: the ``_m`` set, or ``_el`` / ``_er``
+            for an end cell.
+        bp : str
+            ``'none'`` (the mid cell, the default), ``'left'`` or ``'right'``.
+        bc : bool, optional
+            Not applied; kept for older calls.
+        tangent_check : bool
+            Passed to the tangent-line solver, which then checks its solution.
+        ignore_degenerate : bool
+            Write the file even when the iris and equator ellipses have no common
+            tangent line; by default such a parameter set is reported and nothing
+            is written.
+        plot : bool
+            Not applied; kept for older calls.
+        write : str, optional
+            Path of the ``.geo`` file (a ``.n`` suffix is changed to ``.geo``).
+        dimension, contour : bool
+            Shorten the beam pipe to ``L``.
+        **kwargs
+            Ignored.
         """
 
         GEO = """
@@ -1493,7 +1510,7 @@ class EllipticalCavity(Cavity):
         L_m = (getattr(self, 'parameters', None) or {}).get('L_m', getattr(self, 'L', None))
         return None if L_m is None else 2 * self.n_cells * float(L_m)
 
-    def profile(self, beampipe_length=None):
+    def profile(self, beampipe_length: float | None = None) -> Profile | None:
         """Meridian boundary as a unified :class:`Profile` (metres) — the native
         netgen.occ geometry path, with *exact* ellipse arcs.
 

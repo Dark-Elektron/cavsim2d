@@ -1,4 +1,5 @@
 """The wakefield namespace, ``cav.wakefield``."""
+from __future__ import annotations
 import json
 from pathlib import Path
 from cavsim2d.utils.printing import info, warning
@@ -116,7 +117,7 @@ class WakefieldSolver(_ConfigSampleMixin):
 
     # -- Actions ------------------------------------------------------------
 
-    def run(self, wakefield_config=None, **kwargs):
+    def run(self, wakefield_config: dict | None = None, **kwargs) -> WakefieldSolver:
         """Run wakefield analysis. Delegates to processes/wakefield.py.
 
         The user's config is merged over :data:`DEFAULT_WAKEFIELD_CONFIG` and the
@@ -198,12 +199,14 @@ class WakefieldSolver(_ConfigSampleMixin):
         return out.reset_index(drop=True)
 
     def plot_impedance(self, kind='longitudinal', ax=None, unit='k', show=True,
-                       **kwargs):
-        """Plot the wakefield impedance: ``|Z|`` vs f.
+                       component='abs', **kwargs):
+        """Plot the wakefield impedance: ``|Z|`` (or ``component='real'`` /
+        ``'imag'``) vs f.
 
-        The same call as :meth:`EigenmodeSolver.plot_impedance`, in the same
-        default unit (kOhm), so the two overlay without a scale factor (pass
-        ``show=False`` on the first call to keep the axes live)::
+        The same call as :meth:`EigenmodeSolver.plot_impedance` and
+        ``cav.fds.plot_impedance``, in the same default unit (kOhm), so they
+        overlay without a scale factor (pass ``show=False`` on the first call to
+        keep the axes live)::
 
             ax = cav.eigenmode.plot_impedance(show=False)  # from the modes
             cav.wakefield.plot_impedance(ax=ax)            # from the wake solve
@@ -213,13 +216,14 @@ class WakefieldSolver(_ConfigSampleMixin):
         if df.empty:
             return ax
         u = impedance_unit(unit, transverse)
+        col = {'abs': f'|Z| [{u}]', 'real': f'Re(Z) [{u}]', 'imag': f'Im(Z) [{u}]'}[component]
         with house_style():
             if ax is None:
                 _, ax = plt.subplots(figsize=(8, 4))
             kwargs.setdefault('label', f'{self.cavity.name} (wakefield)')
-            ax.plot(df['f [MHz]'], df[f'|Z| [{u}]'], **kwargs)
+            ax.plot(df['f [MHz]'], df[col], **kwargs)
             ax.set_xlabel('f [MHz]')
-            ax.set_ylabel(_z_axis_label(unit, transverse))
+            ax.set_ylabel(_z_axis_label(unit, transverse, component))
             ax.margins(x=0)
         _maybe_show(show)
         return ax

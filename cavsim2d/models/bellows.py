@@ -20,6 +20,7 @@ offset is ``R * tan(flank_angle / 2)``. It is one routine either way, so a
 vendor drawing with a leaning flank costs a parameter, not a second geometry
 path.
 """
+from __future__ import annotations
 import os
 
 import numpy as np
@@ -77,10 +78,11 @@ class Bellows(Cavity):
     #: Passive: it carries no accelerating cell (see Cavity.contributes_cells).
     contributes_cells = False
 
-    def __init__(self, Ri, A, L_p, N_conv, R_root, R_crest,
-                 crest_fraction=0.5, flank_angle=90.0, L_bp=0.0,
-                 name='bellows', color='k', plot_label=None,
-                 chain=1, spacing=None):
+    def __init__(self, Ri: float, A: float, L_p: float, N_conv: int, R_root: float,
+                 R_crest: float, crest_fraction: float = 0.5, flank_angle: float = 90.0,
+                 L_bp: float = 0.0, name: str = 'bellows', color: str = 'k',
+                 plot_label: str | None = None, chain: int | dict = 1,
+                 spacing: float | None = None) -> None:
         super().__init__(n_cells=1, beampipe='none', name=name, color=color,
                          plot_label=plot_label, chain=chain, spacing=spacing)
         self.kind = 'bellows'

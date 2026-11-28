@@ -1,94 +1,76 @@
-Quickstart Tutorial
-===================
+Quickstart
+==========
 
-This tutorial walks you through setting up your first project, defining an elliptical cavity geometry, running an eigenmode analysis, and plotting the resulting mesh and electromagnetic fields.
+A first simulation in a few minutes: build one elliptical cell, solve for its modes,
+and tune it to 1300 MHz. Run the code in a Jupyter notebook, where the plots appear
+inline. The :doc:`tutorials <tutorials/index>` then explain each step properly.
 
-Core Concepts
-*************
-
-The core workflow of ``cavsim2d`` revolves around two main classes:
-
-1. ``Cavity`` (and subclasses like ``EllipticalCavity``): Represents a single physical RF cavity device, holding its cell dimensions, geometry configurations, and local analysis results.
-2. ``Study`` (Study Manager): A study manager class that groups multiple ``Cavity`` objects under a single project folder, handles directory layouts, triggers parallelised analyses, and facilitates comparisons between different designs.
-
-Step 1: Set Up the Project and Geometry
-***************************************
-
-We begin by importing the necessary classes and initializing a ``Study`` project manager. We then define the dimensions for a 9-cell TESLA cavity and construct an ``EllipticalCavity`` object.
-
-Create a new Python script (e.g., ``run_tutorial.py``) and add the following:
+Build a cell
+************
+An elliptical cell is described by seven dimensions in millimetres,
+``[A, B, a, b, Ri, L, Req]``: the half-axes of its two ellipses, its iris radius, its
+half-length and its equator radius. :doc:`geometry` shows them in a figure.
 
 .. code-block:: python
 
-    import sys
-    import pprint
-    from cavsim2d import Study, EllipticalCavity
+    from cavsim2d import EllipticalCavity
 
-    # Initialize a pretty printer for readable output
-    pp = pprint.PrettyPrinter(indent=4)
+    cell = [42, 42, 12, 19, 35, 57.7, 100.0]
+    cav = EllipticalCavity(1, cell, beampipe='none', name='my_cell')
 
-    # Initialize the project folder. The study keeps its cavities, with their
-    # meshes, solver inputs and results, in ./tutorial_project/cavities/
-    # (Study('./tutorial_project', name='run1') would use ./tutorial_project/run1/)
-    cavs = Study('./tutorial_project', overwrite=True)
+    cav.plot('geometry')                  # the cell's half cross-section
 
-    # Define dimensions for a standard 9-cell TESLA cavity (in mm)
-    # IC: [A, B, a, b, Ri, L, Req]
-    n_cells = 9
-    midcell = [42, 42, 12, 19, 35, 57.7, 103.353]
-    endcell_l = [40.34, 40.34, 10, 13.5, 39, 55.716, 103.353]
-    endcell_r = [42, 42, 9, 12.8, 39, 56.815, 103.353]
+The first argument is the number of cells. ``beampipe='none'`` leaves out the beam
+pipes, and ``name`` names the folder the results go in.
 
-    # Create the elliptical cavity object
-    tesla = EllipticalCavity(n_cells, midcell, endcell_l, endcell_r, beampipe='both')
-
-Step 2: Inspect and Add the Cavity
-**********************************
-
-You can inspect the geometry properties or plot the cavity boundary profile using matplotlib:
+Solve its modes
+***************
 
 .. code-block:: python
 
-    # Plot the geometry profile
-    tesla.plot('geometry')
+    cav.eigenmode.run()                   # solve its monopole modes
+    qois = cav.eigenmode.qois             # figures of merit of the accelerating mode
+    print(f"{qois['freq [MHz]']:.1f} MHz, R/Q = {qois['R/Q [Ohm]']:.1f} Ohm, "
+          f"G = {qois['G [Ohm]']:.1f} Ohm, Epk/Eacc = {qois['Epk/Eacc []']:.2f}")
 
-    # Add the cavity to the study manager
-    cavs.add_cavity([tesla], names=['TESLA'], plot_labels=['TESLA'])
+.. code-block:: text
 
-Step 3: Run the Eigenmode Solve
-*******************************
+    1349.6 MHz, R/Q = 113.5 Ohm, G = 279.0 Ohm, Epk/Eacc = 1.99
 
-Running the eigenmode analysis is a single call. Behind the scenes, ``cavsim2d`` meshes the geometry and invokes the unified product-space NGSolve electromagnetic solver.
+``qois`` holds the figures of merit of the accelerating mode: its frequency, R/Q (how
+strongly it couples to the beam), the geometry factor G, the peak surface fields, and
+more. :doc:`eigenmode` lists them all, and the :doc:`glossary` explains each one.
 
-.. code-block:: python
-
-    # Run the eigenmode solver
-    cavs.run_eigenmode()
-
-    # Print the fundamental mode Quantities of Interest (QOIs)
-    print("Fundamental Mode Quantities of Interest:")
-    pp.pprint(cavs.eigenmode_qois)
-
-Step 4: Visualise Mesh and Fields
-*********************************
-
-Meshes and field profiles are properties of the individual ``Cavity`` objects. You can access individual cavities from the manager by index or by name to plot them:
+Tune it
+*******
+The cell resonates above 1300 MHz. Tuning changes one dimension, here the equator
+radius ``Req``, until the cell resonates at the target:
 
 .. code-block:: python
 
-    # Plot the finite element mesh
-    cavs[0].show_mesh()
+    cav.tune.run({'freqs': 1300, 'cell_type': {'mid-cell': 'Req'}})
 
-    # Plot the electric (E) and magnetic (H) field magnitudes for the fundamental mode (mode 1)
-    cavs['TESLA'].show_fields(mode=1, which='E')
-    cavs['TESLA'].show_fields(mode=1, which='H')
+    tuned = cav.tuned                     # a new cavity, saved beside the original
+    tuned.eigenmode.run()
+    print(f"Req = {tuned.parameters['Req_m']:.2f} mm -> "
+          f"{tuned.eigenmode.qois['freq [MHz]']:.1f} MHz")
 
-Next Steps
+.. code-block:: text
+
+    Req = 103.37 mm -> 1300.0 MHz
+
+A larger cell resonates lower, so the tuner widened the equator from 100 to 103.37 mm.
+
+Where the results are
+*********************
+Every result is saved in the cavity's folder, ``my_cell``, in the working directory:
+the eigenmode results in ``my_cell/eigenmode``, and the tuned cavity in
+``my_cell/tuned``. To keep several cavities together, add them to a
+:class:`~cavsim2d.Study`, a project folder that also compares them; see
+:doc:`tutorials/06_studies`.
+
+Next steps
 **********
-Now that you have successfully completed a basic simulation run, explore the analysis module guides for more advanced workflows:
-
-- :doc:`eigenmode` — configure the solver, adaptive meshing, and extract RF figures of merit.
-- :doc:`tuning` — adjust cavity dimensions to converge on a target frequency.
-- :doc:`wakefield` — compute beam-induced wake potentials and impedance spectra with ABCI.
-- :doc:`optimisation` — run multi-objective genetic algorithm searches over the design space.
-- :doc:`uq` — propagate fabrication tolerances to quantify statistical spreads of RF parameters.
+- Work through the :doc:`tutorials <tutorials/index>`, starting with
+  :doc:`tutorials/01_first_cavity`.
+- To install ABCI for the wakefield analysis, see :doc:`installation`.

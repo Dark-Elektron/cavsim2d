@@ -32,7 +32,6 @@ def main():
             # delta is the standard deviation of each variable, in mm (an
             # additive perturbation, not a fraction)
             'delta': [0.2, 0.2, 0.2, 0.2],
-            'distribution': 'gaussian',
             'method': ['Quadrature', 'Stroud3'],
             'cell_type': 'mid-cell',
             'cell_complexity': 'simplecell',

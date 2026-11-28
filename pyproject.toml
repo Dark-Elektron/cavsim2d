@@ -55,11 +55,13 @@ jupyter = ["ipykernel", "jupyterlab"]
 # Test + lint tooling.
 dev = ["pytest", "flake8"]
 # Documentation building
-docs = ["sphinx-immaterial>=0.11", "sphinxcontrib-bibtex", "numpydoc", "myst-nb"]
+docs = ["sphinx-immaterial>=0.11", "sphinxcontrib-bibtex", "myst-nb"]
 
 [project.urls]
 Homepage = "https://github.com/Dark-Elektron/cavsim2d"
+Documentation = "https://dark-elektron.github.io/cavsim2d/"
 Repository = "https://github.com/Dark-Elektron/cavsim2d"
+Changelog = "https://github.com/Dark-Elektron/cavsim2d/blob/master/CHANGELOG.md"
 
 [tool.setuptools.dynamic]
 version = { attr = "cavsim2d.__version__" }

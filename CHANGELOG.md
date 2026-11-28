@@ -10,6 +10,40 @@ follow [Semantic Versioning](https://semver.org).
   `V = |∫ E_z exp(i w z / (beta c)) dz|`. It sets the accelerating voltage, R/Q,
   Eacc, the peak-field ratios and, for m ≥ 1, the transverse kick; the field and the
   frequency do not depend on it. Default 1 (ultra-relativistic), as before.
+- `Profile.write_geo(path, parameters)` writes any model's meridian profile as a gmsh
+  `.geo` script: lines, exact circular and elliptical arcs, splines with their poles,
+  and the boundary names as `Physical Line` groups.
+- Type hints on the public entry points: the cavity and beam-line constructors, the
+  `Study` methods, and each analysis namespace's `run()`.
+- A frequency-domain solver, `cav.fds`, for every azimuthal order. The pipe ends are
+  ports carrying their TM and TE modes, and a sweep gives the impedance, admittance
+  and scattering matrices (`Z`, `Y`, `S`) of the structure. With `beam=True` (any
+  `beta`) it also gives the generalised matrices with the beam as a port (`Z_tilde`,
+  `S_csc`, `S_tilde()`, `Y_tilde`) and the beam coupling impedance with matched
+  ports, the field beyond the pipe ends included, so the impedance does not depend
+  on the length of pipe modelled. The beam's own field is split off analytically,
+  so no mesh line along the beam is needed. `cav.fds.reduce()` builds a reduced
+  model, and `cav.fds.concatenate()` joins the reduced models of an `Assembly`'s
+  elements through their port modes (`strategy='coupled'`; a repeated element is
+  solved once). Every stage has resonances, with the pipe ends open (the eigenmode
+  solver's `'mm'` modes) or terminated (loaded and external Q), and keeps its
+  results in `<cavity>/fds/`. `cav.fds.impedance()` and `plot_impedance()` match
+  the wakefield namespace's columns and arguments. Examples in
+  `examples/frequency_domain/`, the formulation in the theory section.
+- `component='real'` / `'imag'` on `cav.wakefield.plot_impedance()`, to plot the
+  real or imaginary part.
+- `cav.eigenmode.plot_modes(quantity)` and `cav.fds.plot_modes(quantity)`: each mode's
+  R/Q (`'R/Q'`) or Q (`'Q'`) against its frequency, the same call on both, so the
+  eigenmode solver's modes and a frequency-domain model's overlay. Trapped modes
+  (infinite Q) are drawn at the top of the axes.
+- `frequencies=` on `cav.fds.impedance()` and `plot_impedance()`: evaluates the reduced
+  model on any grid, for example the frequencies of a wakefield run.
+- `study.plot_sweep(x, qois, by=None)` plots figures of merit against a swept
+  dimension of a `study.sweep(...)`, one line per value of a second swept dimension.
+- A tutorial path in the documentation: twelve notebooks, from a first cavity to beam
+  lines and shapes of your own, each building on the last. Each guide page now ends
+  with its how-to guides; new pages for beam lines and a glossary; validation and
+  background material have sections of their own.
 
 ### Changed
 - Comparisons across a study read tuned-first. `study.summary()`, `qois_fm()`,
@@ -20,6 +54,44 @@ follow [Semantic Versioning](https://semver.org).
   `'<name> (tuned)'`. A cavity whose tuned version has no results yet is shown
   untuned, with a warning. `tuned=False` compares every cavity untuned. Reads on a
   single cavity (`cav.eigenmode.qois`, ...) are unchanged.
+- `cav.show_fields()` without `mode` shows the mode of interest, the mode
+  `cav.eigenmode.qois` reports (a multicell cavity's pi-mode); it showed mode 0, the
+  lowest mode of the passband.
+- A custom model needs only `parameters`, `profile()` and `rebuild()`. `Cavity`
+  provides `create()`, an empty `shape` and the `n_cells`/`beampipe` defaults, so
+  a model no longer calls the private `_write_geometry_snapshot()`.
+- The UQ config sample's note on `cell_type` said it picks the cells simplecell UQ
+  perturbs; only a robust tune reads it. The eigenmode and wakefield paths read
+  `cell` (default `'all'`: every cell type's copy of a variable varies separately).
+- The UQ config sample no longer lists `distribution`, which nothing reads: the
+  method sets the spread (uniform over +/- `delta` for a quadrature rule or LHS, a
+  normal spread of standard deviation `delta` for `['normal', N]`). A config that
+  sets `distribution` is warned that it is not read.
+- An optimisation no longer draws a hypervolume plot at the end of a run. Its plots
+  (`plot_pareto`, `plot_history`, `plot_pareto_history`, `plot_convergence`) use the
+  house style and palette and label their axes like every other plot
+  (`'monopole:Epk/Eacc []'` gets the label the eigenmode plots use), and their
+  constrained layout no longer warns about `tight_layout`.
+  `plot_axis_field()`, the eigenmode and tune `plot_convergence()` use the house
+  style; the eigenmode one draws only the reported modes, numbered from 0.
+- `Pillbox` takes `name=`.
+- The documentation is reorganised for learning: getting started, tutorials, a user
+  guide with how-to guides, background, validation and reference. The example
+  notebooks that repeated one analysis on another shape are merged into three
+  shape guides (spline, RF gun, reentrant), and those the tutorials replace are
+  removed. The guide pages lead with running an analysis and reading its results.
+- `EllipticalCavityFlatTop` writes its `geometry/geodata.geo` from its profile. Its
+  own contour writer traced the shape a second time and then wrote nothing.
+- The API reference is built with napoleon alone. numpydoc, which the documentation
+  theme does not support, is no longer a docs dependency, and the docstrings now
+  match their signatures (the build had 97 warnings).
+- The README is rewritten for users: a link to the documentation at the top, what
+  the toolkit does, the cavity shapes, installation and a short verified first
+  simulation, with the reference material left to the documentation. Its code had
+  fallen behind the API (`cav.plot('zl')`, `cav.plot_fields`,
+  `cav.wakefield.plot_z`). The detail that was only in the README (objective names,
+  the m ≥ 1 figures of merit, the RF-gun caveats) moved into the documentation.
+  `pyproject.toml` lists the documentation and changelog URLs for PyPI.
 
 ### Fixed
 - A QoI-constrained tune (`qoi_targets`) of an `EllipticalCavityFlatTop` tuned a
@@ -29,6 +101,34 @@ follow [Semantic Versioning](https://semver.org).
   are now the cavity's own model. A flat top that asks for the staged per-cup R/Q
   tune, which was derived for elliptical cells, is tuned on the assembled cavity
   instead, with a warning.
+- The mid-cell stage of a tune solved a cell made of the cavity's END halves. On a
+  multicell cavity whose end cells differ from its mid cells (TESLA, for one),
+  `Req` was tuned for the end cells' shape, and every other mid-cell variable
+  (`A`, `L`, ...) moved nothing, so the tune failed. A mid-cell stage now solves
+  the periodic mid cell. A one-cell cavity is built from its two end halves, so its
+  mid-cell variables reached nothing either, and only `Req` could be tuned; a value
+  now reaches the cell's halves. The nodes of a robust tune are solved in the same
+  stage geometry; they kept the cavity's own beam pipes and end halves.
+- A robust tune scaled each variable by `1 + delta` whatever the config said, so one
+  `uq_config` meant millimetres in an eigenmode UQ and a fraction in a robust tune;
+  on a one-cell cavity its perturbation reached nothing, so the spread came out
+  0. Every UQ path now reads the spread through one function: `delta` is added to
+  the variable unless `perturbation_mode` says `'mul'`. A magnitude given in
+  `perturbation_mode` was ignored; giving it twice, differently, raises. The robust
+  tune's per-node table is kept as `tuned/tune_info/uq_tune_nodes.csv`.
+- Optimisation: candidates were solved only when the config had an
+  `eigenmode_config`, so the documented minimal config solved nothing and ended in
+  "none survived"; objectives on another polarisation (`'dipole:R/Q [Ohm]'`) were
+  never solved either. A one-cell elliptical template resolved a bound such as `A`
+  to `A_m`, which a one-cell cavity does not use, so every candidate was the
+  template; a spline candidate lost the control-point variables it was spawned
+  with. The history records each candidate's generation, which
+  `plot_history(color_by_gen=True)` colours by.
+- A `SplineCavity` or `RFGun` built with a `beampipe_length` could not be solved: the
+  eigensolver passed the length back to a `profile()` that takes none.
+- `house_style` switched notebook interactive mode off when it made a session's
+  first figure, so later figures in the notebook did not display.
+- The eigenmode `plot_convergence()` drew the solver's padding vectors as modes.
 - Meshing through gmsh no longer fails where the process has no real
   stdout/stderr descriptor (`pythonw`, some embedded consoles); output is flushed
   before the C-level streams are silenced.
@@ -41,6 +141,40 @@ follow [Semantic Versioning](https://semver.org).
   `wakefield/multicell_uq`, `wakefield/parameter_sweep`) are re-executed. The cone
   example's wakefield step now analyses the tuned cone it has just designed.
 - Executed notebooks no longer show local file paths in their warning output.
+- Documentation errors a reader would hit:
+  - `cav.run_eigenmode(eigenmode_config=...)` in the eigenmode guide raised
+    `TypeError`; it is `cav.eigenmode.run(...)`. The multipacting guide called
+    `set_xrange`, which does not exist; it is `set_emission_points`. Guide snippets
+    used names they never defined (`pp`, `cavs`, `op_points`, `np`).
+  - The quickstart and the eigenmode guide called `show_fields(mode=1)` the
+    fundamental. `show_fields` counts modes from 0, so that drew the second mode;
+    the accelerating pi-mode of the 9-cell example is `mode=8`. A new "Mode
+    numbering" section in Concepts states which settings count from 1
+    (`mode_of_interest`, objective names) and which from 0.
+  - The RF gun's dimensions are in metres and its angles in radians; the geometry
+    and configuration pages said every length is in millimetres. The flat-top
+    cavity takes an eighth parameter, the flat length `l`, which the geometry page
+    left out. Concepts called UQ `delta` relative; it is added to the parameter.
+  - `examples/advanced/eigenmode_uq` described its spreads as 2 % while they were
+    0.02 mm on the spline and 20 mm (a third of the radius) on the gun. Both are
+    now a uniform spread of +/- 0.5 mm, in each model's own unit, and the gun's
+    tolerance is on `L3`, which sets its frequency, instead of `R6`, which hardly
+    moves it.
+  - `examples/eigenmode/elliptical_tesla` described a single cell while solving the
+    9-cell cavity, printed `<bound method ...>` instead of a table and showed a stale
+    config; it is corrected and re-executed in order.
+    `examples/wakefield/impedance` stored an error, and
+    `examples/beamline/beam_line_assembly` had never been executed; both are
+    re-executed. Smaller wording errors are fixed in four more examples.
+  - `examples/frequency_domain/cavity_impedance_abci` was listed in two sections;
+    it stays in Frequency domain. The configuration reference gains the
+    frequency-domain settings.
+- `study.plot_cavities_contour()` and `study.plot_cavities_contour_dimension()` raised
+  `IndexError`, and `cav.plot('geometry', mid_cell=True)` (or `end_cell_left`,
+  `end_cell_right`) and the elliptical `cav.inspect()` widget drew nothing: they
+  called a gmsh writer that only draws when it writes a file. All of them draw the
+  model's profile now; the dimension plot marks the ellipse half-axes of each
+  half-cell, and both study plots take `show=` and return their axes.
 
 ### Removed
 - `study.wakefield.plot_power_bar()` and `study.plot_power_comparison()`. They read
@@ -54,6 +188,11 @@ follow [Semantic Versioning](https://semver.org).
   `half_cells()` is the multicell representation.
 - The leftover Jupyter Book configuration (`docs/myst.yml`, `docs/intro.md`); the
   documentation is built with Sphinx.
+- The second contour tracers: `cavsim2d.geometry.plotting`
+  (`write_cavity_geometry_cli_wo_gmsh`, `plot_pillbox_geometry`) and the gmsh writers
+  `write_cavity_geometry_cli` and `write_cavity_geometry_cli_flattop`. Geometry plots
+  draw the model's profile. `cavsim2d.utils.shared_functions` no longer re-exports
+  them.
 
 ## [0.1.1] - 2026-10-22
 

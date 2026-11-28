@@ -18,6 +18,7 @@ Solver objects (attached as lazy properties on Cavity/Study):
     cav.tune           - TuneSolver
     cav.eigenmode      - EigenmodeSolver
     cav.wakefield      - WakefieldSolver
+    cav.fds            - FrequencyDomainSolver
     cavs.optimisation  - OptimisationSolver
 """
 __version__ = '0.1.1'
@@ -47,6 +48,7 @@ from cavsim2d.solvers import (
     OptimisationSolver,
     EigenmodeResult,
 )
+from cavsim2d.solvers.fds_solver import FrequencyDomainSolver
 
 from cavsim2d.utils.style import apply_style, house_style, WARM
 from cavsim2d.utils.printing import CavsimWarning, set_verbose, verbose
@@ -72,6 +74,7 @@ __all__ = [
     'TuneSolver',
     'EigenmodeSolver',
     'WakefieldSolver',
+    'FrequencyDomainSolver',
     'OptimisationSolver',
     'EigenmodeResult',
     'apply_style',

@@ -1,4 +1,5 @@
 """The eigenmode namespace, ``cav.eigenmode``."""
+from __future__ import annotations
 import json
 import os
 from collections import defaultdict
@@ -23,8 +24,9 @@ from cavsim2d.solvers.NGSolve.eigen_ngsolve import (NGSolveMEVP, direct_solver_a
                                                     parse_polarisations)
 from itertools import product
 from cavsim2d.solvers._shared import (_gaussian_sum, _has_mesh, _maybe_show,
-                                      _MODE_FILTER_CAVEAT, _reference_series,
-                                      _solved_with_open_boundary, _z_axis_label)
+                                      _MODE_FILTER_CAVEAT, _plot_mode_quantity,
+                                      _reference_series, _solved_with_open_boundary,
+                                      _z_axis_label)
 from cavsim2d.solvers.configs import (_ConfigSampleMixin, _user_config,
                                       DEFAULT_EIGENMODE_CONFIG, merge_config)
 
@@ -204,8 +206,12 @@ class EigenmodeSolver(_ConfigSampleMixin):
         and each mode's **frequency** (it should flatten as the mesh resolves).
         ``info`` + ``None`` when the run was not adaptive.
 
+        Only the modes the solve reports are drawn, numbered from 0 like the
+        ``mode`` column of :attr:`qois_df`. (The history also records the extra
+        vectors the eigensolver iterates on, which are never reported.)
+
         *slopes* marks the rate at which each mode's error falls with a slope
-        triangle: ``True`` for every mode, or a list of 1-based mode numbers. A mode
+        triangle: ``True`` for every mode, or a list of mode numbers. A mode
         whose error does not follow a power law gets none (see
         :func:`~cavsim2d.utils.slope_triangles.fit_convergence_rate`)."""
         history = self.adaptive_history(pol)
@@ -214,19 +220,18 @@ class EigenmodeSolver(_ConfigSampleMixin):
                  "eigenmode analysis with mesh_config={'adaptive': True}.")
             return None
         dofs = [h['No of DOFs'] for h in history]
-        errs = np.array([h['max_err'] for h in history])      # (levels, modes)
-        freqs = np.array([h['freq [MHz]'] for h in history])  # (levels, modes)
-        n_modes = errs.shape[1] if errs.ndim == 2 else 1
+        errs = np.atleast_2d(np.array([h['max_err'] for h in history]))      # (levels, modes)
+        freqs = np.atleast_2d(np.array([h['freq [MHz]'] for h in history]))  # (levels, modes)
+        n_reported = len(self.mpole_qois(pol) or {})
+        n_modes = min(n_reported, errs.shape[1]) if n_reported else errs.shape[1]
         with house_style():
-            fig, axes = plt.subplots(1, 2, figsize=(11, 4))
+            fig, axes = plt.subplots(1, 2, figsize=(11, 4), layout='constrained')
             for j in range(n_modes):
                 c = WARM[j % len(WARM)]
-                axes[0].loglog(dofs, errs[:, j], marker='o', color=c,
-                               label=f'mode {j + 1}')
-                axes[1].semilogx(dofs, freqs[:, j], marker='o', color=c,
-                                 label=f'mode {j + 1}')
+                axes[0].loglog(dofs, errs[:, j], marker='o', color=c, label=f'mode {j}')
+                axes[1].semilogx(dofs, freqs[:, j], marker='o', color=c, label=f'mode {j}')
             if slopes:
-                chosen = range(n_modes) if slopes is True else [int(j) - 1 for j in slopes]
+                chosen = range(n_modes) if slopes is True else [int(j) for j in slopes]
                 chosen = [j for j in chosen if 0 <= j < n_modes]
                 add_slope_triangles(axes[0], [(dofs, errs[:, j]) for j in chosen],
                                     [WARM[j % len(WARM)] for j in chosen])
@@ -237,10 +242,10 @@ class EigenmodeSolver(_ConfigSampleMixin):
             axes[1].set_ylabel('Frequency [MHz]')
             axes[1].set_title('Frequency vs DOFs')
             if n_modes > 1:
-                axes[0].legend(fontsize='small')
+                # beside the panels, so it never covers a curve
+                axes[1].legend(fontsize='small', loc='upper left', bbox_to_anchor=(1.02, 1.0))
             fig.suptitle(f'Adaptive convergence — {self.cavity.name} '
                          f'({pol_name(pol_number(pol))})')
-            plt.tight_layout()
         _maybe_show(show)
         return fig, axes
 
@@ -855,6 +860,63 @@ class EigenmodeSolver(_ConfigSampleMixin):
         _maybe_show(show)
         return ax
 
+    def plot_modes(self, quantity='R/Q', polarisation=None, fmin=None, fmax=None, ax=None,
+                   label=None, color=None, marker='o', show=True, **kwargs):
+        """Each mode's R/Q or Q against its frequency, one marker per mode.
+
+        The same call as ``cav.fds.plot_modes``, so the eigenmode solver's modes
+        and those of a frequency-domain model overlay on one set of axes.
+
+        Parameters
+        ----------
+        quantity : str
+            ``'R/Q'``: the linac R/Q of the monopole, the transverse ``R/Q_t`` for
+            ``m >= 1``. ``'Q'``: the external or eigenvalue Q of an open, port or
+            lossy solve (see :data:`Q_EXT_COLUMNS`). Or any column of
+            :attr:`qois_df`.
+        polarisation : str or int, optional
+            The azimuthal order; default the lowest one solved.
+        fmin, fmax : float, optional
+            Only the modes between these frequencies [MHz].
+        """
+        df = self.qois_df
+        if df is None or df.empty:
+            info("No eigenmode data available.")
+            return ax
+        m = pol_number(polarisation) if polarisation is not None else int(df['m'].min())
+        df = df[df['m'] == m]
+        if fmin is not None:
+            df = df[df['freq [MHz]'] >= fmin]
+        if fmax is not None:
+            df = df[df['freq [MHz]'] <= fmax]
+        col, ylabel = self._mode_column(quantity, m, df)
+        if col is None:
+            return ax
+        with house_style():
+            if ax is None:
+                _, ax = plt.subplots(figsize=(9, 4.5))
+            _plot_mode_quantity(ax, df['freq [MHz]'], df[col], label or self.cavity.name,
+                                ylabel, color=color, marker=marker, **kwargs)
+            ax.legend()
+        _maybe_show(show)
+        return ax
+
+    def _mode_column(self, quantity, m, df):
+        """``(column, y label)`` of *quantity* for azimuthal order *m*."""
+        if quantity == 'R/Q':
+            if m == 0:
+                return 'R/Q [Ohm]', r'$R/Q$ [$\Omega$]'
+            col = next((c for c in df.columns if c.startswith('R/Q_t')), None)
+            unit = r'$\Omega$' + (rf'/m$^{{{2 * (m - 1)}}}$' if m > 1 else '')
+            return col, rf'$R/Q_t$ [{unit}]'
+        if quantity == 'Q':
+            col = next((c for c in self.Q_EXT_COLUMNS if c in df.columns), 'Q []')
+            return col, r'$Q$'
+        if quantity not in df.columns:
+            error(f"{quantity!r} is not a column of the eigenmode results")
+            return None, None
+        return quantity, quantity
+
     def plot_impedance(self, kind='longitudinal', ax=None, span=None,
                        n_points=8001, Q=None, unit='k', model='rlc', modes=None,
                        show_unfiltered=True, show=True, **kwargs):
@@ -917,7 +979,7 @@ class EigenmodeSolver(_ConfigSampleMixin):
 
     # -- Actions ------------------------------------------------------------
 
-    def run(self, eigenmode_config=None, **kwargs):
+    def run(self, eigenmode_config: dict | None = None, **kwargs) -> EigenmodeSolver:
         """Run eigenmode analysis. Delegates to processes/eigenmode.py.
 
         The user's config is merged over :data:`DEFAULT_EIGENMODE_CONFIG` and

@@ -30,9 +30,10 @@ _EXTRA_KEYS = {
         'family_fraction', 'qoi_split', 'qoi_tol', 'qoi_stage2', 'qoi_maxit',
     },
     'multipacting': {'force'},
+    'fds': {'force'},
     'uq': {
         'epsilon', 'cell', 'operating_points', 'perturbation_mode',
-        'objectives_unprocessed',
+        'objectives_unprocessed', 'distribution',
     },
     'optimisation': {
         'force', 'no_of_generations', 'seed', 'weights', 'mutation_sigma', 'eta_sbx',
@@ -50,6 +51,7 @@ WAKEFIELD_KEYS = KNOWN_KEYS['wakefield']
 TUNE_KEYS = KNOWN_KEYS['tune']
 OPTIMISATION_KEYS = KNOWN_KEYS['optimisation']
 MULTIPACTING_KEYS = KNOWN_KEYS['multipacting']
+FDS_KEYS = KNOWN_KEYS['fds']
 
 
 def register_defaults(kind, defaults):
@@ -73,6 +75,7 @@ CONFIG_ALIASES = {
     'wakefield': {'overwrite': 'force'},
     'tune': {'freq': 'freqs', 'tolerance': 'tol', 'overwrite': 'force'},
     'multipacting': {'overwrite': 'force'},
+    'fds': {'overwrite': 'force', 'freqs': 'frequencies'},
     'optimisation': {'no_of_generations': 'no_of_generation', 'overwrite': 'force'},
 }
 
@@ -202,6 +205,12 @@ def validate_uq_config(cfg, context='uq_config'):
     validate_config(cfg, UQ_KEYS, context)
     if not isinstance(cfg, dict):
         return
+    if 'distribution' in cfg:
+        # The sample config used to list it, so configs carry it; nothing reads it.
+        _warn(f"{context}: 'distribution' is not read; 'method' sets the spread. A "
+              f"quadrature rule or ['lhs', N] varies each variable uniformly over "
+              f"+/- delta, and ['normal', N] samples a normal spread whose standard "
+              f"deviation is delta.")
     _check_processes(cfg, context)
     _check_objectives(cfg, context)
     variables = cfg.get('variables')
@@ -291,6 +300,13 @@ def validate_wakefield_config(cfg):
                         f"wakefield_config: '{k}' must be an integer.")
         if isinstance(cfg.get('uq_config'), dict):
             validate_uq_config(cfg['uq_config'])
+
+
+def validate_fds_config(cfg):
+    validate_config(cfg, FDS_KEYS, 'fds_config')
+    if isinstance(cfg, dict) and cfg.get('strategy') not in (None, 'glued', 'coupled'):
+        raise ValueError(f"fds_config: 'strategy' must be 'glued' or 'coupled', got "
+                         f"{cfg['strategy']!r}.")
 
 
 def validate_tune_config(cfg):

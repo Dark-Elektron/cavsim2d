@@ -28,6 +28,8 @@ Only the two outer ends remain, and :attr:`ends` overrides whatever the end
 elements declared, in both directions (it can reopen a ``'pec'`` end, which the
 solver's own ``boundary_conditions`` cannot).
 """
+from __future__ import annotations
+from collections.abc import Sequence
 import importlib
 import os
 import warnings
@@ -87,8 +89,11 @@ class Assembly(Cavity):
     ['beampipe_1:L', 'beampipe_1:R', 'beampipe_2:L', 'beampipe_2:R']
     """
 
-    def __init__(self, elements, gaps=None, ends=None, allow_steps=False,
-                 name='assembly', color='k', plot_label=None):
+    def __init__(self, elements: Sequence[Cavity],
+                 gaps: float | Sequence[float] | None = None,
+                 ends: str | tuple[str, str] | None = None, allow_steps: bool = False,
+                 name: str = 'assembly', color: str = 'k',
+                 plot_label: str | None = None) -> None:
         super().__init__(n_cells=1, beampipe='none', name=name, color=color,
                          plot_label=plot_label)
         self.kind = 'assembly'
@@ -412,6 +417,15 @@ class Assembly(Cavity):
         return out
 
     def add_dielectric(self, *args, **kwargs):
+        """Not supported on an assembly: add the region to its element instead.
+
+        Raises
+        ------
+        NotImplementedError
+            Always. Call ``assembly.element(label).add_dielectric(...)``; the
+            assembly collects its elements' regions and translates them into
+            assembly coordinates.
+        """
         raise NotImplementedError(
             f'add a dielectric to the element that carries it, not to the '
             f'assembly: e.g. assembly.element({self.labels[0]!r}).add_dielectric(...). '

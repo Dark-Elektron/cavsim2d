@@ -1,49 +1,56 @@
 Introduction
 ************
 
-This section introduces the numerical methods and solvers used in ``cavsim2d``
-for conducting analysis on accelerating RF cavities. The toolkit provides capabilities
-for eigenmode analysis, frequency tuning, wakefield/impedance analysis, shape
-optimisation, uncertainty quantification (UQ), and post-processing of results.
+cavsim2d is a Python toolkit for designing and analysing RF cavities: the resonators
+that accelerate particle beams. It is written for accelerator physicists and engineers,
+and for students learning cavity design.
 
-Each module performs a different operation:
+It handles axisymmetric structures, those unchanged by a rotation about the beam
+axis, such as elliptical superconducting cavities, pillboxes, RF guns and beam-line
+parts such as bellows and tapers. An axisymmetric structure is fully described by its
+outline in a plane through the axis, so cavsim2d solves on that 2D cross-section
+rather than in 3D. That is why it runs on an ordinary computer: an eigenmode solve of
+a cell takes seconds.
 
-* Eigenmode analysis - NGSolve :cite:p:`NGSolve`
-* Wakefield analysis - ABCI :cite:p:`ABCI`
-* Optimisation - Python (Genetic Algorithm)
-* Uncertainty quantification - Python (Quadrature/QMC via SALib)
-* Post-processing - Python (Matplotlib/Pandas)
-
-Eigenmode Analysis
-==================
-
-Eigenmode analysis is performed using the NGSolve electromagnetic finite-element code :cite:p:`NGSolve`.
-Unlike legacy workflows that require executing external binary utilities, ``cavsim2d`` wraps
-NGSolve directly as a Python library. This enables end-to-end simulation pipelines—including
-meshing, solving, and post-processing—to run entirely within Python in-memory.
-
-The solver computes the fields, frequencies, and relevant RF figures of merit (stored energy,
-accelerating/kick voltages, R/Q, surface power losses, geometric factor G, and field flatness)
-for both standard monopole modes (:math:`m=0`) and higher-order multipole modes (:math:`m \ge 1`).
-
-Wakefield Analysis
-==================
-
-Wakefield analysis is performed using the ABCI (Azimuthal Beam Cavity Interaction) code written by
-Yong Ho Chin :cite:p:`ABCI`. It solves the Maxwell equations directly in the time domain
-when a bunched beam goes through an axisymmetric structure on or off axis. It can be found
-on the official `ABCI website <https://abci.kek.jp/abci.htm>`_.
-
-Optimisation
+What it does
 ============
 
-Optimisation is carried out using self-written Python codes that call the previously mentioned analysis
-codes. Currently, multi-objective Genetic Algorithm (GA) optimisations are supported to find Pareto-optimal
-cavity geometries.
+- Eigenmodes: the resonant frequencies and fields of a cavity, and the figures of
+  merit computed from them, such as R/Q, the geometry factor G and the peak surface
+  fields, for the accelerating modes and for the dipole and higher-order modes. The
+  solver is built on the finite-element library NGSolve :cite:p:`NGSolve`.
+- Tuning: change a dimension until a mode sits at a target frequency, and tune the end
+  cells of a multicell cavity for a flat field.
+- Wakefields: the wake a passing bunch leaves, its loss and kick factors, and the
+  impedance spectrum, computed with the ABCI code :cite:p:`ABCI`.
+- Frequency domain: the impedance, admittance and scattering matrices of a structure
+  with ports, and the beam coupling impedance.
+- Multipacting: where electrons at the wall can multiply into an avalanche.
+- Optimisation: a search for the shapes with the best trade-offs between objectives,
+  such as the peak surface field against R/Q.
+- Uncertainty quantification: how far the results spread under manufacturing
+  tolerances, for any of the analyses above.
 
-Uncertainty Quantification
-==========================
+Every analysis works on every shape, including shapes you describe yourself, and
+cavities can be gathered into studies to compare designs.
 
-Uncertainty quantification (UQ) propagates geometric tolerancing and alignment uncertainties
-through the solvers to calculate the statistical mean and variance of the cavity objectives.
-The underlying mathematics of the UQ methods can be found in the theory section.
+What it does not do
+===================
+
+cavsim2d models only axisymmetric structures. Couplers, ports in the side of a cavity
+and other parts that break the rotational symmetry need a 3D code. The fields are
+solved with perfectly conducting walls, and the wall losses are then computed from
+those fields, which is accurate for the good conductors cavities are made of.
+
+How this documentation is organised
+===================================
+
+- Getting started: :doc:`installation` and the :doc:`quickstart`.
+- :doc:`Tutorials <tutorials/index>`: twelve lessons that teach cavsim2d from the
+  beginning, each building on the last.
+- User guide: a page for each analysis, describing it in full and ending with how-to
+  guides for specific tasks.
+- Background and validation: why cavsim2d works the way it does, and how its results
+  compare with exact answers and other codes.
+- Reference: every setting (:doc:`configuration`), every class and method
+  (:doc:`api`), and the :doc:`glossary`.

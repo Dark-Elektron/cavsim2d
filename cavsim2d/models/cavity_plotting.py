@@ -3,10 +3,9 @@ spectra, convergence.
 
 :class:`~cavsim2d.models.base.Cavity` inherits these from :class:`CavityPlotting`.
 """
+from __future__ import annotations
+from matplotlib.axes import Axes
 from cavsim2d.constants import c0
-from cavsim2d.geometry.plotting import write_cavity_geometry_cli_wo_gmsh
-from cavsim2d.geometry.writers.gmsh import (write_cavity_geometry_cli,
-                                            write_cavity_geometry_cli_flattop)
 from cavsim2d.processes.uq import ngsolve_mevp
 from cavsim2d.utils.data_utils import get_wakefield_data
 from cavsim2d.utils.printing import error, info, warning
@@ -23,6 +22,17 @@ from cavsim2d.utils.integrity import warn_if_stale
 from cavsim2d.utils.style import house_style, polarisation_color, shades, WARM
 from cavsim2d.utils.slope_triangles import add_slope_triangles
 from fractions import Fraction
+
+
+def one_cell(cav, left, right, beampipe='none'):
+    """One cell of *cav*'s elliptical model, for drawing a single cell.
+
+    The left half is built from the cell list *left* and the right half from
+    *right* (``[A, B, a, b, Ri, L, Req]``, plus ``l`` for a flat top), with beam
+    pipes as *beampipe* says. Name and colour are *cav*'s.
+    """
+    return type(cav)(1, left, left, right, beampipe=beampipe, name=cav.name,
+                     color=cav.color, plot_label=getattr(cav, 'plot_label', None))
 
 
 class CavityPlotting:
@@ -508,16 +518,15 @@ class CavityPlotting:
         """
         if mode is not None:
             z, ez = self.axis_field_profile(mode, pol=pol, normalise=normalise)
-            if ax is None:
-                _, ax = plt.subplots(figsize=(12, 3))
-            ax.plot(z, ez, label=label if label is not None else f'mode {mode}',
-                    **kwargs)
-            ax.axhline(0.0, color='0.6', lw=0.8, ls=(0, (6, 4)), zorder=0)
-            ax.set_xlabel('$z$ [mm]')
-            ax.set_ylabel('$E_z(0,0)$' + (' [normalised]' if normalise else ''))
-            if show:
-                plt.tight_layout()
-                plt.show()
+            with house_style():
+                if ax is None:
+                    _, ax = plt.subplots(figsize=(12, 3), layout='constrained')
+                ax.plot(z, ez, label=label if label is not None else f'mode {mode}',
+                        **kwargs)
+                ax.axhline(0.0, color='0.6', lw=0.8, ls=(0, (6, 4)), zorder=0)
+                ax.set_xlabel('$z$ [mm]')
+                ax.set_ylabel('$E_z(0,0)$' + (' [normalised]' if normalise else ''))
+            _maybe_show(show)
             return ax
 
         # Load the on-axis field if it isn't already in memory.
@@ -529,11 +538,8 @@ class CavityPlotting:
             with open(csv) as csv_file:
                 self.Ez_0_abs = pd.read_csv(csv_file, sep='\t')
 
-        z = np.asarray(self.Ez_0_abs['z(0, 0)'])
+        z = np.asarray(self.Ez_0_abs['z(0, 0)']) * 1e3      # stored in m; drawn in mm
         e = np.asarray(self.Ez_0_abs['|Ez(0, 0)|'])
-
-        fig, ax = plt.subplots(figsize=(12, 3))
-        ax.plot(z, e, label='$|E_z(0,0)|$')
 
         # Field flatness from the on-axis cell peaks — computed here from the
         # same peaks the min/max lines below draw, so the printed eta always
@@ -542,13 +548,23 @@ class CavityPlotting:
         # detection as evaluate_qois so the value equals the QOI 'ff [%]'.
         peaks, _ = find_peaks(e, distance=max(1, len(e) // 100), width=100)
         ff = (min(e[peaks]) / max(e[peaks]) * 100) if len(peaks) else 100.0
-        ax.text(0.95, 0.05, '$' + r'\eta=' + fr'{ff:.2f}\%' + '$', fontsize=12,
-                ha='right', va='bottom', transform=ax.transAxes)
-        ax.legend(loc="upper right")
-        if show_min_max and len(peaks):
-            ax.plot(z[peaks], e[peaks], marker='o', ls='')
-            ax.axhline(min(e[peaks]), c='r', ls='--')
-            ax.axhline(max(e[peaks]), c='k')
+
+        with house_style():
+            if ax is None:
+                _, ax = plt.subplots(figsize=(12, 3), layout='constrained')
+            ax.plot(z, e, label=label if label is not None else '$|E_z|$ on the axis',
+                    **kwargs)
+            if show_min_max and len(peaks):
+                ax.plot(z[peaks], e[peaks], marker='o', ls='', color=WARM[1])
+                ax.axhline(max(e[peaks]), color='#333333', lw=1.0,
+                           label='highest cell peak')
+                ax.axhline(min(e[peaks]), color=WARM[1], lw=1.0, ls='--',
+                           label='lowest cell peak')
+            ax.set_xlabel('$z$ [mm]')
+            ax.set_ylabel('$|E_z|$ [arb. units]')
+            # outside the axes, so it never covers the field
+            ax.legend(loc='upper left', bbox_to_anchor=(1.005, 1.0), fontsize=9,
+                      title=fr'field flatness $\eta$ = {ff:.2f} %', title_fontsize=9)
         _maybe_show(show)
         return ax
 
@@ -704,7 +720,8 @@ class CavityPlotting:
                         mfc='white', mec=cp_color, zorder=6, label='_nolegend_')
         return ax
 
-    def plot(self, what, ax=None, scale_x=1, show=True, **kwargs):
+    def plot(self, what: str, ax: Axes | None = None, scale_x: float = 1,
+             show: bool = True, **kwargs) -> Axes | None:
         """Plot a static view of this cavity (``what='geometry'`` or
         ``'convergence'``). Like the solver-object ``plot_*`` methods this shows
         the figure by default; pass ``show=False`` to compose onto the returned
@@ -726,61 +743,31 @@ class CavityPlotting:
                 else:
                     target = self.tuned
 
-            # Use the pure-matplotlib geometry function. The gmsh-oriented
-            # `write_cavity_geometry_cli` only populates `geo` under
-            # `write=...`, so it cannot draw a visible plot on its own.
-            # ``ignore_degenerate=True`` keeps the drawing going on
-            # borderline input instead of bailing on the tangent check —
-            # the caller wants to *see* the geometry, even if it would
-            # fail a strict mesh check.
-            # Single-cell elliptical views (mid_cell / end_cell_*) keep the
-            # cell-list drawer, which only the elliptical family carries.
-            cell_kwargs = ('mid_cell', 'end_cell_left', 'end_cell_right')
-            if any(k in kwargs for k in cell_kwargs) and hasattr(target, 'mid_cell'):
-                common_kwargs = dict(scale=1, ax=ax, plot=True, ignore_degenerate=True)
-                if 'mid_cell' in kwargs:
-                    kw = {k: v for k, v in kwargs.items() if k != 'mid_cell'}
-                    ax = write_cavity_geometry_cli_wo_gmsh(target.mid_cell, target.mid_cell,
-                                                           target.mid_cell, 'none', 1,
-                                                           **common_kwargs, **kw)
-                elif 'end_cell_left' in kwargs:
-                    ax = write_cavity_geometry_cli_wo_gmsh(target.end_cell_left, target.end_cell_left,
-                                                           target.end_cell_left, 'left', 1,
-                                                           **common_kwargs, **kwargs)
-                else:
-                    ax = write_cavity_geometry_cli_wo_gmsh(target.end_cell_right, target.end_cell_right,
-                                                           target.end_cell_right, 'right', 1,
-                                                           **common_kwargs, **kwargs)
-                if ax is None:
-                    return None
-                ax.set_xlabel('$z$ [mm]')
-                ax.set_ylabel(r"$r$ [mm]")
-                return ax
+            # One cell on its own (mid_cell / end_cell_left / end_cell_right): a
+            # one-cell cavity of the same model, drawn from its profile like the
+            # whole cavity. Only the elliptical family carries the cell lists.
+            cell_kwargs = {'mid_cell': 'none', 'end_cell_left': 'left',
+                           'end_cell_right': 'right'}
+            which = [k for k in cell_kwargs if kwargs.pop(k, None)]
+            if which and hasattr(target, 'mid_cell'):
+                cell = getattr(target, which[0])
+                target = one_cell(target, cell, cell, beampipe=cell_kwargs[which[0]])
 
-            # General path: every model builds a Profile, so draw that directly.
-            # This is geometry-independent — the spline, gun and pillbox all work,
-            # not just the elliptical family (whose mid_cell/end_cell lists the
-            # old drawer required).
+            # Every model builds a Profile, so draw that directly. This is
+            # geometry-independent: the spline, gun and pillbox all work, not just
+            # the elliptical family.
             maker = getattr(target, 'profile', None)
             profile = maker() if callable(maker) else None
             if profile is not None:
                 return target._plot_profile(profile, ax=ax, **kwargs)
-
-            # Fallback for a cavity imported from a .geo/CAD file (no profile):
-            # the elliptical cell-list drawer, if this type carries the lists.
-            if hasattr(target, 'mid_cell'):
-                ax = write_cavity_geometry_cli_wo_gmsh(
-                    target.mid_cell, target.end_cell_left, target.end_cell_right,
-                    target.beampipe, target.n_cells,
-                    scale=1, ax=ax, plot=True, ignore_degenerate=True, **kwargs)
-                if ax is None:
-                    return None
-                ax.set_xlabel('$z$ [mm]')
-                ax.set_ylabel(r"$r$ [mm]")
-                return ax
-
-            error(f"{type(target).__name__} has no profile() and no cell lists to "
-                  f"plot its geometry.")
+            if callable(maker):
+                why = (' (no tangent line between the iris and equator ellipses)'
+                       if hasattr(target, 'mid_cell') else '')
+                error(f"{type(target).__name__} '{target.name}': these parameters give "
+                      f"a degenerate geometry{why}, so there is no contour to draw.")
+            else:
+                error(f"{type(target).__name__} has no profile() to plot its "
+                      f"geometry from.")
             return None
 
         # All wakefield plotting now lives on the wakefield namespace:
@@ -836,9 +823,15 @@ class CavityPlotting:
             return ngsolve_mevp.show_mesh(mesh_path, plotter=plotter, ax=ax, show=show)
         self._eigenmode_artifact_error(pol, 'mesh.vol', 'mesh')
 
-    def show_fields(self, mode=0, which='E', plotter='ngsolve', pol='monopole',
+    def show_fields(self, mode=None, which='E', plotter='ngsolve', pol='monopole',
                     ax=None, show=True):
         """Interactive NGSolve (webgui) view of the eigenmode fields.
+
+        With *mode* left out, the mode of interest is shown: for the monopole, the
+        accelerating mode (a multicell cavity's pi-mode), the mode whose figures of
+        merit ``cav.eigenmode.qois`` reports. A given *mode* counts from 0 in order
+        of frequency: ``mode=0`` is the lowest solved mode. (``mode_of_interest`` in
+        the eigenmode config counts from 1.)
 
         For m-pole results pass ``pol`` ('dipole', 'quadrupole', ... or the mode
         number m); *which* then accepts 'E'/'H' (in-plane envelopes) as well as
@@ -848,9 +841,22 @@ class CavityPlotting:
         field_path = self._eigenmode_pol_dir(pol)
         if any(os.path.exists(os.path.join(field_path, f)) for f in ('field_meta.json', 'gfu_EH.pkl')):
             warn_if_stale(self, field_path, 'The eigenmode fields')
+            if mode is None:
+                mode = self._mode_of_interest_index(pol)
             return ngsolve_mevp.show_fields(field_path, mode, which, plotter,
                                             ax=ax, show=show)
         self._eigenmode_artifact_error(pol, 'field_meta.json', 'field data')
+
+    def _mode_of_interest_index(self, pol='monopole'):
+        """The 0-based index of *pol*'s (first) mode of interest, as its
+        ``qois.json`` records it in 1-based form; 0 when that is unknown."""
+        path = os.path.join(self._eigenmode_pol_dir(pol), 'qois.json')
+        try:
+            with open(path) as f:
+                moi = json.load(f).get('mode_of_interest')
+            return max(int(str(moi).strip('[] ').split(',')[0]) - 1, 0)
+        except (OSError, ValueError, TypeError, AttributeError):
+            return 0
 
     def _plot_convergence(self, ax):
         keys = list(ax.keys())
@@ -887,7 +893,29 @@ class CavityPlotting:
         ax[keys[1]].set_ylabel(r"Absolute error")
         ax[keys[1]].set_yscale('log')
 
+    def _plot_inspected_cell(self, cell):
+        """Draw one symmetric cell built from the list *cell*, for :meth:`inspect`."""
+        view = one_cell(self, cell, cell)
+        profile = view.profile()
+        if profile is None:
+            error('These parameters give a degenerate geometry: no tangent line '
+                  'joins the iris and equator ellipses.')
+            return
+        view._plot_profile(profile, lw=1)
+        plt.show()
+
     def inspect(self, cell_type='mid-cell', variation=0.2):
+        """Sliders for one cell's parameters, redrawing the cell as they move.
+
+        Notebook only: needs the ``[jupyter]`` extra (IPython and ipywidgets).
+
+        Parameters
+        ----------
+        cell_type : {'mid-cell', 'end-cell-left', 'end-cell-right'}
+            The cell whose parameters the sliders start from.
+        variation : float
+            Each slider spans this fraction either side of the starting value.
+        """
         # Deferred: IPython and ipywidgets are notebook-only optional dependencies
         # ([jupyter] extra).
         from IPython.display import display
@@ -908,11 +936,7 @@ class CavityPlotting:
 
             # Define the function that plots the graph
             def plot_cavity_geometry_flattop(A, B, a, b, Ri, L, Req, l):
-                cell = np.array([A, B, a, b, Ri, L, Req, l])
-                write_cavity_geometry_cli_flattop(cell, cell, cell, BP='none',
-                                                  n_cell=1, tangent_check=True, lw=1,
-                                                  plot=True,
-                                                  ignore_degenerate=True)
+                self._plot_inspected_cell(np.array([A, B, a, b, Ri, L, Req, l]))
 
                 # Update the sum display
                 sum_label.value = f'Sum of A + a + l: {A + a + l:.2f}, L: {L}, delta: {A + a + l - L}'
@@ -956,11 +980,7 @@ class CavityPlotting:
 
             # Define the function that plots the graph
             def plot_cavity_geometry(A, B, a, b, Ri, L, Req):
-                cell = np.array([A, B, a, b, Ri, L, Req])
-                write_cavity_geometry_cli(cell, cell, cell, BP='none', n_cell=1,
-                                          tangent_check=True, lw=1,
-                                          plot=True,
-                                          ignore_degenerate=True)
+                self._plot_inspected_cell(np.array([A, B, a, b, Ri, L, Req]))
 
                 # Update the sum display
                 sum_label.value = f'Sum of A + a: {A + a:.2f}, L: {L}, delta: {A + a - L}'

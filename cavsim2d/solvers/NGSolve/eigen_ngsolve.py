@@ -786,27 +786,31 @@ class NGSolveMEVP:
         than dropping the key.
         """
         bp_len = (eigenmode_config or {}).get('beampipe_length')
-        if bp_len is None:
-            bp_len = getattr(cav, 'beampipe_length', None)
-        elif getattr(cav, 'beampipe_length', None) != bp_len:
-            # Record it, so show_geometry()/plot() afterwards draw what was solved
-            # rather than the model default.
-            try:
-                cav.beampipe_length = float(bp_len)
-            except AttributeError:
-                pass
         maker = getattr(cav, 'profile', None)
         if not callable(maker):
             return None
         if bp_len is None:
+            # No override: profile() applies the cavity's own pipe length, in the
+            # model's own units, or its default. Passing cav.beampipe_length back
+            # in here made every model whose profile() takes no argument (spline,
+            # RF gun) unsolvable once built with a pipe length.
             return maker()
-        if 'beampipe_length' in inspect.signature(maker).parameters:
-            return maker(beampipe_length=float(bp_len))
-        raise ValueError(
-            f"eigenmode_config['beampipe_length'] is set, but "
-            f"{type(cav).__name__} {cav.name!r} does not support it: its "
-            f"profile() takes no such argument. Drop the key, or build the "
-            f"cavity with the pipe length you want.")
+        if 'beampipe_length' not in inspect.signature(maker).parameters:
+            raise ValueError(
+                f"eigenmode_config['beampipe_length'] is set, but "
+                f"{type(cav).__name__} {cav.name!r} does not support it: its "
+                f"profile() takes no such argument. Drop the key, or build the "
+                f"cavity with the pipe length you want.")
+        profile = maker(beampipe_length=float(bp_len))
+        if getattr(cav, 'beampipe_length', None) != bp_len:
+            # Record it, so show_geometry()/plot() afterwards draw what was solved
+            # rather than the model default. Only once honoured: a model that
+            # refuses the key keeps its own length (and its own units).
+            try:
+                cav.beampipe_length = float(bp_len)
+            except AttributeError:
+                pass
+        return profile
 
     def set_pml(self, cav, maxh, order, bc_left, bc_right, Lpml=None, alpha=1j,
                 profile=None):

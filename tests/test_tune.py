@@ -11,6 +11,8 @@ pytest.importorskip("gmsh")
 
 from conftest import MIDCELL
 from cavsim2d import CavsimWarning, EllipticalCavity, EllipticalCavityFlatTop, Study
+from cavsim2d.geometry import Profile
+from cavsim2d.models.base import Cavity
 from cavsim2d.solvers.tune_solver import TuneSolver
 
 _GUN_GEOM = {'y1': 1.5e-2, 'R2': 3e-2, 'T2': np.deg2rad(45), 'L3': 24e-2,
@@ -165,6 +167,50 @@ def test_native_only_model_clones_for_tuning(project_dir):
     assert clone.geo_filepath is None                # no .geo written; profile()-only
     assert clone.profile() is not None               # still meshable
     assert clone.parameters['Req'] == 105.0
+
+
+def test_minimal_custom_model_needs_no_create_or_shape(project_dir):
+    """A custom model needs only ``parameters``, ``profile()`` and ``rebuild()``.
+
+    ``Cavity.create`` was abstract, so a model without it could not even be
+    instantiated, and writing one meant calling the private
+    ``_write_geometry_snapshot()``. ``shape`` started as None, so the first tune
+    crashed writing ``shape['FREQ']``. The base class now provides both."""
+    class _MinimalCone(Cavity):
+        def __init__(self, dims, name='cone'):
+            super().__init__(n_cells=1, beampipe='none', name=name)
+            L, Req, Ri = dims
+            self.parameters = {'L': float(L), 'Req': float(Req), 'Ri': float(Ri)}
+
+        def profile(self):
+            L, Req, Ri = (self.parameters[k] * 1e-3 for k in ('L', 'Req', 'Ri'))
+            p = Profile('cone')
+            p.start(-L / 2, 0.0)
+            p.line_to(-L / 2, Ri, 'PMC')
+            p.line_to(0.0, Req, 'PEC')
+            p.line_to(L / 2, Ri, 'PEC')
+            p.line_to(L / 2, 0.0, 'PMC')
+            p.close('AXI')
+            return p
+
+        def rebuild(self, parameters, beampipe=None):
+            return _MinimalCone([parameters[k] for k in ('L', 'Req', 'Ri')],
+                                name=self.name)
+
+    cav = _MinimalCone([100, 100, 20])
+    cav.set_workspace(os.path.join(project_dir, 'cone'))
+    assert cav.geo_filepath is None
+    assert os.path.exists(os.path.join(project_dir, 'cone', 'geometry', 'parameters.json'))
+
+    mesh = {'boundary_conditions': 'mm', 'mesh_config': {'h': 8, 'p': 2}}
+    cav.eigenmode.run(mesh)
+    f0 = cav.eigenmode.qois['freq [MHz]']
+    target = f0 - 50.0
+    cav.tune.run({'freqs': target, 'cell_type': {'mid-cell': 'Req'}, 'tol': 1e-2,
+                  'eigenmode_config': mesh})
+    assert cav.tuned is not None
+    assert cav.tune.qois['mid-cell']['FREQ'] == pytest.approx(target, abs=0.05)
+    assert cav.tuned.parameters['Req'] > 100.0     # a lower frequency needs a bigger cone
 
 
 # --- three defects that made non-elliptical tuning fail silently -------------
@@ -414,7 +460,7 @@ def test_spline_uq_perturbs_a_control_point_coordinate(project_dir):
     cavs.add_cavity([cav], ['SC'])
     cav.run_eigenmode({'processes': 1, 'rerun': True, 'uq_config': {
         'variables': ['p3_r', 'p2_r'], 'objectives': ['monopole:freq [MHz]'],
-        'delta': [0.01, 0.01], 'processes': 1, 'distribution': 'gaussian',
+        'delta': [0.01, 0.01], 'processes': 1,
         'method': ['Stroud3']}})
     with open(os.path.join(cav.self_dir, 'uq', 'uq.json')) as fh:
         uq = json.load(fh)
@@ -563,3 +609,40 @@ def test_staged_qoi_tune_hits_total(project_dir):
     assert abs(st['QOIS']['R/Q [Ohm]'] - 450) / 450 < 0.03
     stages = set(cav.tune.convergence['stage'].str.split(':').str[0])
     assert {'mid freq', 'end R/Q'} <= stages
+
+
+_TESLA_MID = [42, 42, 12, 19, 35, 57.7, 103.353]
+_TESLA_END = [40.34, 40.34, 10, 13.5, 39, 55.716, 103.353]
+_COARSE = {'mesh_config': {'h': 15, 'p': 2}}
+
+
+def test_a_one_cell_cavity_tunes_by_any_dimension_of_its_cell(project_dir):
+    """A one-cell cavity is built from its two end halves, so writing a mid-cell
+    value to A_m alone moved nothing, and every mid-cell tune but Req failed. The
+    value now reaches the cell's halves, which stay in step."""
+    cav = EllipticalCavity(1, _TESLA_MID, beampipe='none', name='one')
+    Study(project_dir).add_cavity(cav, 'one')
+    cav.tune.run({'freqs': 1290, 'cell_type': {'mid-cell': 'A'}, 'eigenmode_config': _COARSE})
+    assert cav.tune.qois['mid-cell']['FREQ'] == pytest.approx(1290, abs=1e-3)
+    p = cav.tuned.parameters
+    assert p['A_el'] == p['A_er'] == p['A_m'] != _TESLA_MID[0]
+
+
+def test_a_mid_cell_stage_solves_the_mid_cell_not_the_end_cells(project_dir):
+    """A tuning stage solves one cell, and one cell is built from its END halves.
+    The mid-cell stage did not pin them to the mid cell, so a TESLA-like cavity's
+    Req was tuned for a cell of its end halves, and a mid-cell A moved nothing."""
+    study = Study(project_dir)
+    mid_only = EllipticalCavity(1, _TESLA_MID, beampipe='none', name='mid_only')
+    three = EllipticalCavity(3, _TESLA_MID, _TESLA_END, _TESLA_END, beampipe='both',
+                             name='three')
+    study.add_cavity([mid_only, three], ['mid_only', 'three'])
+    for cav in (mid_only, three):
+        cav.tune.run({'freqs': 1290, 'cell_type': {'mid-cell': 'Req'},
+                      'eigenmode_config': _COARSE})
+    assert (three.tuned.parameters['Req_m']
+            == pytest.approx(mid_only.tuned.parameters['Req_m'], abs=1e-4))
+
+    three.tune.run({'freqs': 1290, 'cell_type': {'mid-cell': 'A'}, 'eigenmode_config': _COARSE})
+    assert three.tune.qois['mid-cell']['FREQ'] == pytest.approx(1290, abs=1e-3)
+    assert three.tuned.parameters['A_el'] == _TESLA_END[0]      # the end cells keep theirs

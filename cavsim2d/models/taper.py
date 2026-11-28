@@ -14,6 +14,7 @@ With no straight runs the cone spans the whole element and the corners belong to
 whatever it is concatenated onto, so there is nothing to round and the fillet is
 ignored.
 """
+from __future__ import annotations
 import os
 
 import numpy as np
@@ -58,9 +59,11 @@ class Taper(Cavity):
     #: Passive: it carries no accelerating cell (see Cavity.contributes_cells).
     contributes_cells = False
 
-    def __init__(self, R_left, R_right, L, straight_left=0.0, straight_right=0.0,
-                 R_fillet=0.0, name='taper', color='k', plot_label=None,
-                 chain=1, spacing=None):
+    def __init__(self, R_left: float, R_right: float, L: float,
+                 straight_left: float = 0.0, straight_right: float = 0.0,
+                 R_fillet: float = 0.0, name: str = 'taper', color: str = 'k',
+                 plot_label: str | None = None, chain: int | dict = 1,
+                 spacing: float | None = None) -> None:
         super().__init__(n_cells=1, beampipe='none', name=name, color=color,
                          plot_label=plot_label, chain=chain, spacing=spacing)
         self.kind = 'taper'

@@ -46,6 +46,7 @@ _TOP_LEVEL_UNITS = (
     ('wakefield', 'wakefield', 'wakefield'),
     ('tune', 'tuned', 'tuned/tune_info'),
     ('multipacting', 'multipacting', 'multipacting'),
+    ('fds', 'fds', 'fds'),
 )
 
 #: Folders a cavity workspace may hold besides its results.

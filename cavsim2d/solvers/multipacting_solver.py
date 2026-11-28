@@ -1,4 +1,5 @@
 """The multipacting namespace, ``cav.multipacting``."""
+from __future__ import annotations
 import json
 import pickle
 import shutil
@@ -476,7 +477,7 @@ class MultipactingSolver(_ConfigSampleMixin):
 
     # -- Actions ------------------------------------------------------------
 
-    def run(self, config=None, **kwargs):
+    def run(self, config: dict | None = None, **kwargs) -> MultipactingSolver:
         """Run the multipacting peak-field sweep.
 
         Reads the cavity's monopole eigenmode field, auto-running the eigenmode
