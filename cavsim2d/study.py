@@ -7,7 +7,9 @@ from cavsim2d.processes.tune import (last_stage_result, normalize_cell_type_conf
                                      resolve_tune_defaults, run_tune_parallel)
 from cavsim2d.processes.wakefield import (process_objectives, run_wakefield_parallel,
                                           run_wakefield_s)
-from cavsim2d.utils.printing import CavsimWarning, done, error, info, warning
+from cavsim2d.utils.printing import CavsimWarning, done, info, warning
+from cavsim2d.utils.qoi_names import FIGURES_OF_MERIT, resolve_many
+import difflib
 import importlib
 import itertools
 import json
@@ -48,7 +50,17 @@ _RESULT_CACHES = ('eigenmode_qois', 'eigenmode_qois_all_modes', 'uq_fm_results',
 # Study state that belongs to its cavities, which a comparison view replaces.
 _PER_CAVITY_STATE = {'cavities_list', 'cavities_dict', 'shape_space', '_eigenmode_ns',
                      '_wakefield_ns', '_optimisation_solver', 'power_qois', 'power_qois_uq',
-                     'tune_results', 'fm_results', 'hom_results', *_RESULT_CACHES}
+                     'tune_results', 'fm_results', 'hom_results', '_source_names',
+                     *_RESULT_CACHES}
+# The cavity attribute each analysis' results table reads.
+_RESULT_DICTS = {'eigenmode': 'eigenmode_qois', 'wakefield': 'wakefield_qois'}
+
+
+def _numbers(qois, drop=()):
+    """The numeric entries of a result dict, minus the keys in *drop*."""
+    return {k: v for k, v in (qois or {}).items()
+            if isinstance(v, (int, float, np.integer, np.floating))
+            and not isinstance(v, bool) and k not in drop}
 _UQ_FILES = {'eigenmode': [('uq', 'uq.json')],
              'wakefield': [('wakefield', 'uq', 'uq.json')],
              'all': [('uq', 'uq.json'), ('wakefield', 'uq', 'uq.json')]}
@@ -351,26 +363,68 @@ class Study(StudyPlotting):
         sw.sweep_table = pd.DataFrame.from_dict(table_rows, orient='index')
         return sw
 
-    def results(self, analysis='eigenmode'):
-        """One table joining the swept parameter values with an analysis' QOIs,
-        one row per cavity (index = cavity name).
+    def results(self, analysis: str = 'eigenmode', columns: str | list[str] | None = None,
+                tuned: str | bool = 'auto') -> pd.DataFrame:
+        """One table of an analysis' results, one row per cavity.
 
-        Reads each cavity's primary result dict (``cav.eigenmode.qois`` /
-        ``cav.wakefield.qois``) so the table has exactly one row per point; only
-        scalar QOIs are kept. Requires the analysis to have been run on this
-        (sweep) study; without a ``sweep_table`` it returns the QOIs alone."""
-        rows = {}
-        for cav in self.cavities_list:
-            ns = getattr(cav, analysis, None)
-            q = getattr(ns, 'qois', None)
-            if isinstance(q, dict) and q:
-                rows[cav.name] = {k: v for k, v in q.items()
-                                  if isinstance(v, (int, float)) and not isinstance(v, bool)}
-        qdf = pd.DataFrame.from_dict(rows, orient='index')
-        table = getattr(self, 'sweep_table', None)
-        if table is not None:
-            return table.join(qdf, how='left')
-        return qdf
+        Every number the analysis reports for each cavity: for ``'eigenmode'`` the
+        quantities of its monopole mode of interest (``cav.eigenmode.qois``), the
+        figures of merit first, field flatness ``ff [%]`` among them; for
+        ``'wakefield'`` the loss and kick factors (``cav.wakefield.qois``). For a
+        sweep (:meth:`sweep`) the swept values come first. A cavity without the
+        results has a row of NaN. :meth:`summary` is ``results('eigenmode')``.
+
+        Like every comparison across a study it reads tuned-first: a cavity whose
+        current tuned version has the results is shown by that version, as
+        ``'<name> (tuned)'``, beside its sweep point's swept values.
+
+        Parameters
+        ----------
+        analysis : {'eigenmode', 'wakefield'}
+            Whose results to read. A list here is taken as *columns*, so
+            ``results(['freq', 'R/Q'])`` reads like ``summary(['freq', 'R/Q'])``.
+        columns : str or list of str, optional
+            The columns to keep, in order, by full or short name (``'R/Q'``,
+            ``'ff'``, ``'Epk/Eacc'``, a swept variable). Default: every column.
+        tuned : {'auto', False}
+            ``False`` shows every cavity untuned.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Indexed by cavity name.
+
+        >>> study.results(['Req', 'freq', 'R/Q', 'ff'])
+        >>> study.results('wakefield', columns=['k_loss', 'k_kick'])
+        """
+        if isinstance(analysis, (list, tuple)):
+            if columns is not None:
+                raise TypeError("results() got the columns twice: as its first argument "
+                                "and as columns=.")
+            analysis, columns = 'eigenmode', analysis
+        if analysis not in _RESULT_DICTS:
+            raise ValueError(f"results reads 'eigenmode' or 'wakefield', not {analysis!r}. "
+                             f"To keep some columns, pass a list: results(['freq', 'R/Q']).")
+        if isinstance(columns, bool):
+            raise TypeError("columns names the columns to keep; to compare the cavities "
+                            "untuned, pass tuned by keyword: tuned=False.")
+        view = self._comparison_view(analysis, tuned)
+        names = [cav.name for cav in view.cavities_list]
+        drop = ('m',) if analysis == 'eigenmode' else ()      # always 0 here
+        table = pd.DataFrame([_numbers(getattr(cav, _RESULT_DICTS[analysis], None), drop)
+                              for cav in view.cavities_list], index=names)
+        if analysis == 'eigenmode':
+            lead = [c for c in FIGURES_OF_MERIT if c in table.columns]
+            table = table[lead + [c for c in table.columns if c not in lead]]
+        swept = getattr(view, 'sweep_table', None)
+        if swept is not None and not swept.empty:
+            source = getattr(view, '_source_names', None) or {}
+            coords = swept.reindex([source.get(n, n) for n in names])
+            coords.index = names
+            table = pd.concat([coords, table], axis=1)
+        if columns is not None:
+            table = table[resolve_many(columns, table.columns)]
+        return table
 
     # -- Persistence --------------------------------------------------------
 
@@ -383,9 +437,11 @@ class Study(StudyPlotting):
         ``geometry/model.json`` snapshot written on creation) and rebuilds every
         cavity with its ``self_dir`` pointing at the existing folder, so all its
         cached results — ``cav.eigenmode.qois``, ``cav.wakefield.qois``,
-        ``cav.tuned`` — read straight from disk with **no re-simulation**. The
-        returned Study behaves like any other, so two loaded studies can be
-        compared directly (``study.eigenmode.plot_compare()``, ``qois_df``).
+        ``cav.tuned`` — read straight from disk with **no re-simulation**, and the
+        study's own result dicts (``study.uq_fm_results``,
+        ``study.wakefield_qois``, ...) are filled from them. The returned Study
+        behaves like any other, so two loaded studies can be compared directly
+        (``study.summary()``, ``study.eigenmode.plot_compare()``, ``qois_df``).
 
         ``models`` optionally maps a model's class name to the class, for custom
         (in-notebook) geometries whose module is not importable by name.
@@ -451,7 +507,20 @@ class Study(StudyPlotting):
             warnings.warn(f'Study.load: no reconstructable cavities found under '
                           f'{project_dir}. (A cavity folder needs a geometry/model.json, '
                           f'written when the cavity is created.)', CavsimWarning, stacklevel=2)
+        study._reload_result_caches()
         return study
+
+    def _reload_result_caches(self):
+        """Fill the per-cavity result caches (``study.eigenmode_qois``,
+        ``study.uq_fm_results``, ``study.wakefield_qois``, ...) from each cavity's
+        folder, as the runs that made the results did. A loaded study used to keep
+        them empty, so whatever read them found nothing to show."""
+        for cav in self.cavities_list:
+            try:
+                hom_uq_config = (cav.wakefield.config or {}).get('uq_config')
+                self._read_results_of(cav, hom_uq_config)
+            except Exception as e:      # one unreadable folder must not stop the load
+                warning(f"load: could not read the saved results of '{cav.name}': {e!r}")
 
     def set_name(self, name):
         """
@@ -1086,6 +1155,9 @@ class Study(StudyPlotting):
         view.__dict__.update({k: v for k, v in self.__dict__.items()
                               if k not in _PER_CAVITY_STATE})
         hom_uq_config = (getattr(self, 'wakefield_config', None) or {}).get('uq_config')
+        # Which of this study's cavities each member stands for, so a sweep's
+        # swept values line up with the '(tuned)' rows (see results()).
+        view._source_names = {}
         for cav, version in pairs:
             if version is None:
                 member = cav
@@ -1100,6 +1172,7 @@ class Study(StudyPlotting):
             view.cavities_list.append(member)
             view.cavities_dict[member.name] = member
             view.shape_space[member.name] = getattr(member, 'shape', None)
+            view._source_names[member.name] = cav.name
         return view
 
     def _read_results_of(self, member, hom_uq_config):
@@ -1207,60 +1280,40 @@ class Study(StudyPlotting):
     cfg_sample = sample_config = sample_cfg = config_sample
 
     def qois_fm(self, tuned='auto'):
-        """
-        Retrieves the fundamental mode quantities of interest, one row per cavity.
+        """Deprecated: the rows of :meth:`summary`, as a list of dicts."""
+        warnings.warn("study.qois_fm() is deprecated; use study.summary(), a table of "
+                      "every figure of merit.", DeprecationWarning, stacklevel=2)
+        return self.summary(tuned=tuned).to_dict('records')
 
-        Each cavity's current tuned version stands in for it when it has eigenmode
-        results (see :meth:`summary`); ``tuned=False`` reads every cavity as it is.
+    def summary(self, columns: str | list[str] | None = None,
+                tuned: str | bool = 'auto') -> pd.DataFrame:
+        """The results of every cavity's accelerating mode, one row per cavity.
 
-        Returns
-        -------
-        List of dictionaries of fundamental mode quantities of interest.
-        """
-        view = self._comparison_view('eigenmode', tuned)
-        if view is not self:
-            return view.qois_fm(tuned=False)
-        # Read from the results themselves (cav.eigenmode_qois): the summary
-        # attributes were never filled on a loaded study, whose summary was all
-        # zeros. They remain the fallback for objects that carry only those.
-        attrs = {'freq [MHz]': 'freq', 'Epk/Eacc []': 'e', 'Bpk/Eacc [mT/MV/m]': 'b',
-                 'kcc [%]': 'k_cc', 'R/Q [Ohm]': 'R_Q', 'G [Ohm]': 'G',
-                 'GR/Q [Ohm^2]': 'GR_Q'}
-        results = []
-        for cav in self.cavities_list:
-            qois = getattr(cav, 'eigenmode_qois', None)
-            if qois is None:
-                results.append({k: getattr(cav, a, None) for k, a in attrs.items()})
-            else:
-                # Never the attribute: an elliptical cavity's b is its semi-axis.
-                results.append({k: qois.get(k) for k in attrs})
-
-        results_norm_units = []
-        for row in results:
-            results_norm_units.append({
-                r"$e_\mathrm{pk}$": row['Epk/Eacc []'],
-                r"$b_\mathrm{pk}$": row['Bpk/Eacc [mT/MV/m]'],
-                r"$k_\mathrm{cc}$": row['kcc [%]'],
-                r"$r/q$": row['R/Q [Ohm]'],
-                r"$g$": row['G [Ohm]'],
-                r"$g\cdot r/q $": row['GR/Q [Ohm^2]']
-            })
-
-        return results
-
-    def summary(self, tuned: str | bool = 'auto') -> pd.DataFrame:
-        """Fundamental-mode QOIs for all cavities as a DataFrame, indexed by
-        cavity name. In Jupyter it renders as an HTML table; elsewhere use
-        ``.to_string()`` / ``.to_markdown()``. Requires eigenmode results
-        (run ``run_eigenmode`` first).
+        Every number the eigenmode solve reports for the monopole mode of
+        interest, the figures of merit first: ``freq [MHz]``, ``R/Q [Ohm]``,
+        ``ff [%]``, ``G [Ohm]``, ``GR/Q [Ohm^2]``, ``Epk/Eacc []``,
+        ``Bpk/Eacc [mT/MV/m]``, ``kcc [%]``, ``Q []`` and ``Rsh [MOhm]``. A
+        sweep's swept values come first. The same table as
+        ``results('eigenmode')``; run the eigenmode analysis first.
 
         Like every comparison across a study, it reads tuned-first: a cavity with a
         current tuned version that has eigenmode results is shown by that version,
         as ``'<name> (tuned)'``. Pass ``tuned=False`` to show every cavity untuned.
+
+        Parameters
+        ----------
+        columns : str or list of str, optional
+            The columns to keep, in order, by full or short name:
+            ``study.summary(['freq', 'R/Q', 'ff'])``. Default: every column.
+        tuned : {'auto', False}
+            ``False`` shows every cavity untuned.
+
+        Returns
+        -------
+        pandas.DataFrame
+            Indexed by cavity name; in Jupyter it renders as a table.
         """
-        view = self._comparison_view('eigenmode', tuned)
-        names = [cav.name for cav in view.cavities_list]
-        return pd.DataFrame(view.qois_fm(tuned=False), index=names)
+        return self.results('eigenmode', columns=columns, tuned=tuned)
 
     def define_operating_points(self, ops):
         self.operating_points = ops
@@ -1313,14 +1366,20 @@ class Study(StudyPlotting):
         return fr"{json.dumps(p, indent=4)}"
 
     def __getitem__(self, key):
-        if isinstance(key, int):
+        """A cavity of the study, by position (``study[0]``) or name
+        (``study['tesla']``). An unknown name raises ``KeyError`` naming the
+        cavities the study has."""
+        if isinstance(key, (int, np.integer)):
             return self.cavities_list[key]
-        elif isinstance(key, str):
-            if key in self.cavities_dict.keys():
+        if isinstance(key, str):
+            if key in self.cavities_dict:
                 return self.cavities_dict[key]
-            else:
-                error('Invalid key. Study does not contain a Cavity named {key}.')
-        else:
-            raise TypeError("Invalid argument type. Must be int or str.")
+            names = list(self.cavities_dict)
+            close = difflib.get_close_matches(key, names, n=3)
+            hint = f" Did you mean {', '.join(map(repr, close))}?" if close else ''
+            shown = ', '.join(map(repr, names[:12])) + (', ...' if len(names) > 12 else '')
+            raise KeyError(f"This study has no cavity named {key!r}.{hint} "
+                           f"Its cavities: {shown or 'none'}.")
+        raise TypeError("Invalid argument type. Must be int or str.")
 
 

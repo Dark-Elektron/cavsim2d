@@ -11,6 +11,7 @@ import pandas as pd
 from cavsim2d.solvers.NGSolve.eigen_ngsolve import NGSolveMEVP, parse_polarisations
 from cavsim2d.solvers.objectives import objective_polarisations, read_objective_values
 from cavsim2d.solvers.eigenmode_result import pol_number
+from cavsim2d.solvers.uq_results import UQ_MODES_FILE
 from cavsim2d.utils.shapes import (half_cells_to_dataframe, perturb_geometry,
                                    perturb_half_cells, perturb_half_cells_independent,
                                    shapes_to_dataframe)
@@ -456,9 +457,11 @@ def uq_parallel(cav, eigenmode_config, solver='eigenmode'):
         with open(os.path.join(cav.uq_dir, fr'uq.json'), 'w') as file:
             file.write(json.dumps(result_dict_eigen, indent=4, separators=(',', ': ')))
 
-        # for all modes
-        uq_df_all.to_csv(os.path.join(cav.uq_dir, 'table_all_modes.csv'), index=False, sep='\t', float_format='%.32f')
-        uq_df_all.to_excel(os.path.join(cav.uq_dir, 'table_all_modes.xlsx'), index=False)
+        # for all modes. The columns are '<qoi>_<m>-<mode> [unit]'; the files are
+        # named apart from the 'table_all_modes' ones earlier runs wrote, whose
+        # columns put the mode first, so the two orders are never confused.
+        uq_df_all.to_csv(os.path.join(cav.uq_dir, 'table_modes.csv'), index=False, sep='\t', float_format='%.32f')
+        uq_df_all.to_excel(os.path.join(cav.uq_dir, 'table_modes.xlsx'), index=False)
 
         # Numeric-only, as above (drop 'polarisation' and any other text metadata).
         uq_df_all = uq_df_all.apply(pd.to_numeric, errors='coerce').dropna(axis=1, how='all')
@@ -469,8 +472,8 @@ def uq_parallel(cav, eigenmode_config, solver='eigenmode'):
 
         for i, o in enumerate(uq_df_all.columns):
             # Extract the mode key and base property name from a column like
-            # 'freq_0 [MHz]' or, with the unified all-modes schema, 'freq_0-1 [MHz]'
-            # where the mode key is "<mode index>-<azimuthal m>".
+            # 'freq_1-0 [MHz]', where the mode key is "<azimuthal m>-<mode index>"
+            # (cav.eigenmode_qois_all_modes; see eigenmode_result.mode_key).
             match = re.search(r'^(.*?)_(\d+-\d+|\d+)(\s*\[.*\])?$', o)
             if match:
                 prop_base = match.group(1).strip()
@@ -491,7 +494,7 @@ def uq_parallel(cav, eigenmode_config, solver='eigenmode'):
                 'kurtosis': [kurtosis_obj_all_modes[i]]
             }
 
-        with open(os.path.join(cav.uq_dir, 'uq_all_modes.json'), 'w') as file:
+        with open(os.path.join(cav.uq_dir, UQ_MODES_FILE), 'w') as file:
             file.write(json.dumps(result_dict_eigen_all_modes, indent=4, separators=(',', ': ')))
 
     elif solver == 'wakefield':

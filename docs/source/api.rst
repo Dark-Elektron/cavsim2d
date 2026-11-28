@@ -123,3 +123,13 @@ Result objects
 .. autoclass:: cavsim2d.solvers.eigenmode_result.EigenmodeResult
    :members:
    :show-inheritance:
+
+Reading results by name
+-----------------------
+
+Every result dict (``cav.eigenmode.qois``, ``cav.wakefield.qois``, ...) and the
+study tables (``study.summary()``, ``study.results()``) read a quantity by its full
+name or a short one. These are the rules.
+
+.. automodule:: cavsim2d.utils.qoi_names
+   :members: resolve, find, resolve_many, QOIDict, QOIKeyError, ALIASES, FIGURES_OF_MERIT

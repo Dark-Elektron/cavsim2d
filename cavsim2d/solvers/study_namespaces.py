@@ -25,6 +25,20 @@ from cavsim2d.solvers.configs import _ConfigSampleMixin
 # results, labelled '<name> (tuned)', and tuned=False compares every cavity as it
 # is (see Study._comparison_view).
 
+def _uq_table(view, analysis):
+    """Every cavity's ``uq_df`` of *analysis* in *view*, indexed by
+    ``(cavity, objective)``; cavities without UQ results are left out."""
+    frames, names = [], []
+    for cav in view.cavities_list:
+        df = getattr(cav, analysis).uq_df
+        if not df.empty:
+            frames.append(df)
+            names.append(cav.name)
+    if not frames:
+        return pd.DataFrame()
+    return pd.concat(frames, keys=names, names=['cavity', 'objective'])
+
+
 class _StudyNamespace:
     """Shared plumbing for the study-level solver namespaces."""
 
@@ -92,6 +106,17 @@ class StudyEigenmode(_ConfigSampleMixin, _StudyNamespace):
             df.insert(0, 'cavity', cav.name)
             frames.append(df)
         return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
+
+    @property
+    def uq_df(self):
+        """The statistics of every cavity's eigenmode UQ run, as one table.
+
+        Each cavity's :attr:`EigenmodeSolver.uq_df` (``nominal``, ``mean``,
+        ``std``, ``skew``, ``kurtosis``, ...), indexed by ``(cavity, objective)``,
+        so ``study.eigenmode.uq_df.loc['tesla']`` is one cavity's. A cavity's
+        current tuned version is listed in its place, as ``'<name> (tuned)'``,
+        when it has UQ results. Cavities without UQ results are left out."""
+        return _uq_table(self._view('eigenmode', uq=True), 'eigenmode')
 
     def plot_impedance(self, kind='longitudinal', ax=None, span=None,
                        n_points=8001, Q=None, unit='k', show=True, tuned='auto',
@@ -191,6 +216,14 @@ class StudyWakefield(_ConfigSampleMixin, _StudyNamespace):
         """Run the wakefield solve for every cavity (same as ``study.run_wakefield``);
         returns this namespace."""
         return self.study.run_wakefield(wakefield_config, **kwargs)
+
+    @property
+    def uq_df(self):
+        """The statistics of every cavity's wakefield UQ run, as one table: each
+        cavity's :attr:`WakefieldSolver.uq_df`, indexed by ``(cavity, objective)``.
+        A cavity's current tuned version is listed in its place when it has
+        wakefield UQ results; cavities without them are left out."""
+        return _uq_table(self._view('wakefield', uq=True), 'wakefield')
 
     def plot_impedance(self, kind='longitudinal', ax=None, unit='k', show=True,
                        tuned='auto', **kwargs):

@@ -1,6 +1,8 @@
 """Unified eigenmode result container."""
 import os
 
+from cavsim2d.utils.qoi_names import QOIDict
+
 
 # Azimuthal mode number <-> polarisation folder name. Results of an m-pole
 # eigenmode solve are stored in ``<cavity>/eigenmode/<pol_name(m)>/``
@@ -42,6 +44,20 @@ def pol_number(pol):
     return int(pol)
 
 
+def mode_key(m, mode):
+    """The key of one mode across polarisations: ``'<m>-<mode>'``, the azimuthal
+    order first and the mode counted from 0 (``'0-0'`` the monopole fundamental,
+    ``'1-0'`` the dipole one), as in ``qois_df['mode_index']``."""
+    return f"{int(m)}-{int(mode)}"
+
+
+def parse_mode_key(key):
+    """``'1-2'`` -> ``(1, 2)``: the azimuthal order and the mode, from
+    :func:`mode_key`."""
+    m, _, mode = str(key).partition('-')
+    return int(m), int(mode or 0)
+
+
 def monopole_dir(eigenmode_folder):
     """Monopole results folder for a given ``eigenmode`` folder.
 
@@ -64,14 +80,15 @@ class EigenmodeResult:
     m : int
         Azimuthal mode number (0 = monopole, 1 = dipole, ...).
     qois : dict
-        Quantities of interest for this mode.
+        Quantities of interest for this mode. Reads accept short names
+        (``qois['R/Q']``), as :class:`~cavsim2d.utils.qoi_names.QOIDict` does.
     """
 
     def __init__(self, index, frequency, m, qois, field_data=None):
         self.index = index
         self.frequency = frequency
         self.m = m
-        self.qois = qois
+        self.qois = QOIDict(qois or {})
         self._field_data = field_data
 
     def __repr__(self):

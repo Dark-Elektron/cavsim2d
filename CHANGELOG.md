@@ -44,6 +44,23 @@ follow [Semantic Versioning](https://semver.org).
   lines and shapes of your own, each building on the last. Each guide page now ends
   with its how-to guides; new pages for beam lines and a glossary; validation and
   background material have sections of their own.
+- Results can be read by short name. A key may leave out its unit and its letter
+  case, so `cav.eigenmode.qois['R/Q']`, `['freq']` and `['ff']` read `'R/Q [Ohm]'`,
+  `'freq [MHz]'` and `'ff [%]'`. A few short forms are understood too: `'f'`,
+  `'epk'` and `'bpk'` for Epk/Eacc and Bpk/Eacc, and the old attribute names
+  (`'R_Q'`, `'k_cc'`). A unit, if given, must be the stored one, and a name that
+  matches nothing raises a `KeyError` naming the closest keys. The same names work
+  in `cav.wakefield.qois` (`['k_loss']`), the per-mode dicts, the tune record,
+  `study.summary()`, `study.results()`, `plot_sweep()` and the `qois=` of the
+  comparison plots. The rules are in `cavsim2d.utils.qoi_names`.
+- `cav.eigenmode.qoi(name)` reads one value of any solved polarisation and mode,
+  named as an objective is: `qoi('R/Q')`, `qoi('dipole:R/Q_t')`,
+  `qoi('dipole:2:freq')` (modes counted from 1).
+- `cav.eigenmode.uq_df` and `study.eigenmode.uq_df`: the statistics of a UQ run as
+  a table, one row per objective, with the nominal value, `mean`, `std`, `skew`,
+  `kurtosis` and, for a sampling method, the standard errors `se_mean` and
+  `se_std`. `cav.wakefield.uq_df` and `study.wakefield.uq_df` hold a wakefield UQ
+  run's. They read the saved results, so they work on a reopened project.
 
 ### Changed
 - Comparisons across a study read tuned-first. `study.summary()`, `qois_fm()`,
@@ -92,6 +109,25 @@ follow [Semantic Versioning](https://semver.org).
   `cav.wakefield.plot_z`). The detail that was only in the README (objective names,
   the m ≥ 1 figures of merit, the RF-gun caveats) moved into the documentation.
   `pyproject.toml` lists the documentation and changelog URLs for PyPI.
+- `study.summary()` shows every number of each cavity's mode of interest, the
+  figures of merit first (frequency, R/Q, field flatness, G, G·R/Q, Epk/Eacc,
+  Bpk/Eacc, kcc, Q, Rsh), and a sweep's swept values before them. It showed seven
+  fixed columns, without field flatness or Q. `summary(['freq', 'R/Q', 'ff'])`
+  picks columns. `study.results()` is now the same table and follows the same rule:
+  it reads tuned-first like every other comparison across a study, and a cavity
+  without results gets a row of NaN instead of no row. `results('wakefield')` is the
+  wakefield table, and `plot_sweep()` takes `tuned=`.
+- Modes of several polarisations are keyed `'<m>-<mode>'` everywhere, the azimuthal
+  order first. `cav.eigenmode_qois_all_modes` keyed them `'<mode>-<m>'`, the reverse
+  of `qois_df['mode_index']`, so `'1-0'` named a different mode in each. The per-mode
+  UQ statistics are written to `uq_modes.json` and `table_modes.csv`/`.xlsx` in the
+  new order. A `uq_all_modes.json` from an earlier run is still read, with its keys
+  swapped.
+- Each stage of a tune record (`cav.tune.qois`) also gives the frequency reached as
+  `'freq [MHz]'`, the name the eigenmode results use, beside `'FREQ'`.
+- The comparison plots' `qois=` and `plot_fm_distribution(qois=)` raise a `KeyError`
+  naming the closest results for a name that matches nothing. They used to drop it
+  without a word.
 
 ### Fixed
 - A QoI-constrained tune (`qoi_targets`) of an `EllipticalCavityFlatTop` tuned a
@@ -175,6 +211,24 @@ follow [Semantic Versioning](https://semver.org).
   called a gmsh writer that only draws when it writes a file. All of them draw the
   model's profile now; the dimension plot marks the ellipse half-axes of each
   half-cell, and both study plots take `show=` and return their axes.
+- `study.eigenmode.plot_fm_scatter()` left field flatness out of its default
+  panels, and `plot_fm_scatter(qois=['ff'])` raised "None of the specified qois are
+  present", although every cavity has it: both read a table without it.
+- `Study.load()` left the study's own result dicts (`study.eigenmode_qois`,
+  `study.uq_fm_results`, `study.wakefield_qois`, ...) empty, so anything reading
+  them on a reopened project found nothing, the UQ comparison plots among them.
+  They are filled from the saved results.
+- A reopened cavity whose dimensions had been given as integers warned that its
+  results were computed for a different geometry: `Study.load()` reads the
+  dimensions back as floats, which hash differently. A stamp now also matches when
+  the geometry it records is equal in value.
+- `study['name']` for a name the study does not have printed `{key}` and returned
+  `None`, so the error surfaced later as an `AttributeError`. It raises a `KeyError`
+  naming the study's cavities.
+- `Cavity.get_power()` read the deprecated `cav.R_Q` and so warned about itself.
+
+### Deprecated
+- `study.qois_fm()`: use `study.summary()`, which holds every figure of merit.
 
 ### Removed
 - `study.wakefield.plot_power_bar()` and `study.plot_power_comparison()`. They read

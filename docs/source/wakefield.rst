@@ -41,6 +41,9 @@ Reading the results
    * - ``|k_kick| [V/pC/m]``
      - The kick factor: the sideways kick per unit charge and per metre of offset.
 
+As with the eigenmode results, a key can be read without its unit and bars:
+``cav.wakefield.qois['k_loss']`` is ``cav.wakefield.qois['|k_loss| [V/pC]']``.
+
 The plots:
 
 .. code-block:: python

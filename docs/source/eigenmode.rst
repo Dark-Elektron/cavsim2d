@@ -83,6 +83,19 @@ A multicell cavity also reports ``kcc [%]``, the coupling between cells, and
 ``ff [%]``, the field flatness: the lowest peak of the on-axis field in any cell over
 the highest. The :doc:`glossary` defines every term.
 
+Each key carries its unit, but you do not have to type it. The name without its unit
+is enough, in any letter case, so ``q['R/Q']``, ``q['freq']`` and ``q['ff']`` read the
+same values as ``q['R/Q [Ohm]']``, ``q['freq [MHz]']`` and ``q['ff [%]']``. A few short
+forms work too:
+
+- ``'f'`` or ``'frequency'`` for the frequency;
+- ``'epk'`` and ``'bpk'`` for the peak fields over the gradient, ``Epk/Eacc`` and
+  ``Bpk/Eacc`` (``'Epk'`` on its own is the peak field itself, ``Epk [MV/m]``).
+
+If you do give a unit, it must be the stored one: ``q['freq [GHz]']`` raises an error
+rather than returning the frequency in MHz. A name that matches nothing raises a
+``KeyError`` that lists the closest names.
+
 ``cav.eigenmode.qois_df`` holds every solved mode of every polarisation, one row per
 mode, as a :class:`pandas.DataFrame`. Beside the figures of merit it has these columns:
 
@@ -113,8 +126,24 @@ mode, as a :class:`pandas.DataFrame`. Beside the figures of merit it has these c
     mono = df[df.m == 0]
     mono[mono['R/Q [Ohm]'] > 1e-6]
 
-For a study, ``study.summary()`` returns one row per cavity with the figures of merit
-of its mode of interest.
+``cav.eigenmode.qoi()`` reads one value from any solved polarisation and mode. Name
+the polarisation, and the mode if you want one other than the mode of interest,
+counting from 1, the same way an objective names them (see :ref:`objective-names`):
+
+.. code-block:: python
+
+    cav.eigenmode.qoi('R/Q')               # the monopole mode of interest
+    cav.eigenmode.qoi('dipole:R/Q_t')      # the dipole mode of interest
+    cav.eigenmode.qoi('dipole:2:freq')     # the second dipole mode
+
+For a study, ``study.summary()`` returns one row per cavity with every number of its
+mode of interest, the figures of merit first: frequency, R/Q, field flatness, G,
+G R/Q, the peak fields over the gradient, the cell coupling, Q and the shunt
+impedance. Pass the columns you want, by full or short name:
+
+.. code-block:: python
+
+    study.summary(['freq', 'R/Q', 'ff', 'Epk/Eacc', 'Bpk/Eacc'])
 
 Looking at the modes
 ********************

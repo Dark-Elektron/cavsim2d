@@ -138,13 +138,27 @@ def read_stamp(folder):
     return stamp if isinstance(stamp, dict) and 'hash' in stamp else None
 
 
+def _same_geometry(stamp, fingerprint):
+    """Whether *stamp* records the geometry *fingerprint* describes.
+
+    The hash decides when it agrees. When it does not, the recorded geometry is
+    compared by value: a dimension given as ``20`` and read back as ``20.0`` (a
+    model rebuilt by ``Study.load`` holds floats) is the same geometry, though the
+    two hash differently, and calling it stale was a false alarm.
+    """
+    if stamp['hash'] == fingerprint_hash(fingerprint):
+        return True
+    recorded = stamp.get('geometry')
+    return isinstance(recorded, dict) and recorded == fingerprint
+
+
 def stamp_matches(folder, cav):
     """True if the stamp in *folder* names *cav*'s current geometry, False if it
     names another one, and None when *folder* has no stamp."""
     stamp = read_stamp(folder)
     if stamp is None:
         return None
-    return stamp['hash'] == fingerprint_hash(geometry_fingerprint(cav))
+    return _same_geometry(stamp, geometry_fingerprint(cav))
 
 
 def result_units(cav):
@@ -175,11 +189,11 @@ def stale_units(cav, units=None):
         units = result_units(cav)
     if not units:
         return []
-    current = fingerprint_hash(geometry_fingerprint(cav))
+    fingerprint = geometry_fingerprint(cav)
     stale = []
     for unit in units:
         stamp = read_stamp(unit.stamp_dir)
-        if stamp is not None and stamp['hash'] != current:
+        if stamp is not None and not _same_geometry(stamp, fingerprint):
             stale.append((unit, stamp))
     return stale
 
@@ -226,9 +240,9 @@ def warn_if_stale(cav, stamp_dir, what):
     if stamp is None:
         return False
     fingerprint = geometry_fingerprint(cav)
-    current = fingerprint_hash(fingerprint)
-    if stamp['hash'] == current:
+    if _same_geometry(stamp, fingerprint):
         return False
+    current = fingerprint_hash(fingerprint)
     key = (str(stamp_dir), stamp['hash'], current)
     if key not in _warned:
         _warned.add(key)

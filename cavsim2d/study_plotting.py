@@ -22,7 +22,13 @@ import scipy.io as spio
 from cavsim2d.utils.config_validation import require
 import re
 from cavsim2d.solvers.solver_objects import _maybe_show
+from cavsim2d.solvers.objectives import select_objectives
+from cavsim2d.utils.qoi_names import QOIKeyError, find, resolve_many
 from cavsim2d.utils.style import house_style, WARM
+
+# The fundamental-mode comparison plots' default panels: the WEPB015 Fig. 5 set.
+FM_PLOT_QOIS = ('freq [MHz]', 'Epk/Eacc []', 'Bpk/Eacc [mT/MV/m]', 'R/Q [Ohm]', 'G [Ohm]',
+                'kcc [%]', 'ff [%]')
 
 
 def _primary(by_label):
@@ -352,6 +358,10 @@ class StudyPlotting:
         return matching_folders
 
     def _resolve_qoi_keys(self, qois, df_columns):
+        """The columns of *df_columns* that *qois* name, in order; names that match
+        none are dropped. A name is read as everywhere else results are
+        (:func:`~cavsim2d.utils.qoi_names.find`: ``'R/Q'``, ``'k_loss'``), and
+        failing that matched loosely, which also takes LaTeX-style labels."""
         def normalize(s):
             s = s.lower()
             s = s.replace(r'\mathrm', '').replace(r'\epk', 'epk').replace(r'\bpk', 'bpk')
@@ -364,9 +374,14 @@ class StudyPlotting:
         if isinstance(qois, str):
             qois = [qois]
 
-        normalized_cols = {normalize(col): col for col in df_columns}
+        columns = list(df_columns)
+        normalized_cols = {normalize(col): col for col in columns}
 
         for qoi in qois:
+            hit = find(qoi, columns)
+            if hit is not None:
+                resolved.append(hit)
+                continue
             norm_qoi = normalize(qoi)
             if norm_qoi in normalized_cols:
                 resolved.append(normalized_cols[norm_qoi])
@@ -379,7 +394,7 @@ class StudyPlotting:
                         break
                 if not found:
                     resolved.append(qoi)
-        return [r for r in resolved if r in df_columns]
+        return [r for r in dict.fromkeys(resolved) if r in columns]
 
     def get_power_qois(self, cav, rf_config, op_points_list, uq=False):
         """RF power budget of one cavity at each operating point.
@@ -931,28 +946,26 @@ class StudyPlotting:
         -------
 
         """
-        if qois is None:
-            qois = ['freq', 'Epk/Eacc', 'Bpk/Eacc', 'R/Q']
+        default = ('freq [MHz]', 'Epk/Eacc []', 'Bpk/Eacc [mT/MV/m]', 'R/Q [Ohm]')
 
         if not uq:
-            self.fm_results = self.qois_fm(tuned=False)
-
-            df = pd.DataFrame.from_dict(self.fm_results)
-            selected_qois = self._resolve_qoi_keys(qois, df.columns)
-            if not selected_qois:
+            # This study's own cavities: a comparison view resolved the tuned
+            # versions before it got here.
+            df = self.summary(tuned=False)
+            df = df[self._fm_selection(qois, df.columns, default)]
+            if df.columns.empty:
                 raise ValueError("None of the specified qois are present in the fundamental mode results.")
-            df = df[selected_qois]
             fig, axd = plt.subplot_mosaic([list(df.columns)], layout='constrained', figsize=(3 * len(df.columns), 4))
 
             labels = [cav.plot_label for cav in self.cavities_list]
             # Plot each column in a separate subplot
             for key, ax in axd.items():
-                ax.bar(df.index, df[key], label=labels, color=matplotlib.colormaps['Set2'].colors[:len(df)],
-                       edgecolor='k',
+                ax.bar(range(len(df)), df[key], label=labels,
+                       color=matplotlib.colormaps['Set2'].colors[:len(df)], edgecolor='k',
                        width=1)
                 ax.set_xticklabels([])
                 ax.set_xticks([])
-                ax.set_ylabel(LABELS[key])
+                ax.set_ylabel(LABELS.get(key, key))
                 h, l = ax.get_legend_handles_labels()
         else:
             self.fm_results = self.uq_fm_results
@@ -980,9 +993,10 @@ class StudyPlotting:
             # ('monopole:freq [MHz]'); match/label on the bare QOI name.
             def _bare(k):
                 return k.split(':')[-1].strip()
-            metrics = [m for m in df['metric'].unique() if _bare(m) in LABELS]
-            selected_qois = self._resolve_qoi_keys(qois, metrics)
-            metrics = [q for q in selected_qois if q in metrics]
+            available = list(df['metric'].unique()) if not df.empty else []
+            if qois is None:
+                available = [m for m in available if _bare(m) in LABELS]
+            metrics = self._fm_selection(qois, available, default, objectives=True)
             if not metrics:
                 info("No plottable figures of merit in the UQ results.")
                 return None
@@ -1014,6 +1028,28 @@ class StudyPlotting:
 
         return axd
 
+    @staticmethod
+    def _fm_selection(qois, available, default, objectives=False):
+        """What a fundamental-mode comparison plot draws: the entries of
+        *available* that *qois* name, or else those of *default* it holds.
+
+        A requested name is read as everywhere else results are (``'R/Q'``,
+        ``'ff'``); one that matches nothing raises ``QOIKeyError``, which names the
+        closest. With *objectives*, *available* holds UQ objective names
+        (``'monopole:R/Q [Ohm]'``) and a bare name picks its quantity in every
+        polarisation (:func:`~cavsim2d.solvers.objectives.select_objectives`).
+        """
+        pick = select_objectives if objectives else resolve_many
+        if qois is not None:
+            return pick(qois, available)
+        chosen = []
+        for name in default:
+            try:
+                chosen += [c for c in pick(name, available) if c not in chosen]
+            except QOIKeyError:
+                continue
+        return chosen
+
     def _compare_colors(self):
         """One distinct warm colour per cavity for the comparison plots — the
         cavity's own ``color`` when set to something other than the default black,
@@ -1035,62 +1071,22 @@ class StudyPlotting:
         uq : bool, optional
             If True, plots with uncertainty quantification. The default is False.
         qois : list of str, optional
-            List of quantities of interest (QoIs) to plot. Default includes:
-            frequency, Epk/Eacc, Bpk/Eacc, R/Q.
+            The quantities to plot, by full or short name (``'R/Q'``, ``'ff'``).
+            Default: the WEPB015 Fig. 5 set that the results hold
+            (:data:`FM_PLOT_QOIS`).
 
         Returns
         -------
         axd : dict
             A dictionary of axes from the scatter plot.
         """
-        QOI_MAP = {
-            'frequency': 'freq [MHz]',
-            'freq': 'freq [MHz]',
-            'freq [mhz]': 'freq [MHz]',
-            'epk/eacc': 'Epk/Eacc []',
-            'epk/eacc []': 'Epk/Eacc []',
-            'epk': 'Epk/Eacc []',
-            'bpk/eacc': 'Bpk/Eacc [mT/MV/m]',
-            'bpk/eacc [mt/mv/m]': 'Bpk/Eacc [mT/MV/m]',
-            'bpk': 'Bpk/Eacc [mT/MV/m]',
-            'r/q': 'R/Q [Ohm]',
-            'r/q [ohm]': 'R/Q [Ohm]',
-            'g': 'G [Ohm]',
-            'g [ohm]': 'G [Ohm]',
-            'gr/q': 'GR/Q [Ohm^2]',
-            'gr/q [ohm^2]': 'GR/Q [Ohm^2]',
-            'kcc': 'kcc [%]',
-            'kcc [%]': 'kcc [%]',
-            'ff': 'ff [%]',
-            'ff [%]': 'ff [%]',
-            'q': 'Q []',
-            'q []': 'Q []'
-        }
-
-        if qois is None:
-            # The paper's Fig. 5 set (G, kcc, ff were missing before). Absent
-            # columns are filtered out below, so this degrades gracefully to
-            # whatever the run actually recorded.
-            selected_qois = ['freq [MHz]', 'Epk/Eacc []', 'Bpk/Eacc [mT/MV/m]',
-                             'R/Q [Ohm]', 'G [Ohm]', 'kcc [%]', 'ff [%]']
-        else:
-            if isinstance(qois, str):
-                qois = [qois]
-            selected_qois = []
-            for qoi in qois:
-                qoi_lower = qoi.strip().lower()
-                if qoi_lower in QOI_MAP:
-                    selected_qois.append(QOI_MAP[qoi_lower])
-                else:
-                    selected_qois.append(qoi)
-
         if not uq:
-            self.fm_results = self.qois_fm(tuned=False)
-            df = pd.DataFrame.from_dict(self.fm_results)
-            selected_qois = [q for q in selected_qois if q in df.columns]
-            if not selected_qois:
+            # This study's own cavities: a comparison view resolved the tuned
+            # versions before it got here.
+            df = self.summary(tuned=False)
+            df = df[self._fm_selection(qois, df.columns, FM_PLOT_QOIS)]
+            if df.columns.empty:
                 raise ValueError("None of the specified qois are present in the fundamental mode results.")
-            df = df[selected_qois]
 
             labels = [cav.plot_label for cav in self.cavities_list]
             colors = self._compare_colors()
@@ -1104,11 +1100,11 @@ class StudyPlotting:
                 # cavity's colour while the legend kept per-cavity colours.)
                 for key, ax in axd.items():
                     for i, label in enumerate(labels):
-                        ax.scatter(df.index[i], df[key].iloc[i], color=colors[i],
+                        ax.scatter(i, df[key].iloc[i], color=colors[i],
                                    edgecolors='k', linewidths=0.8, label=label, zorder=3)
                     ax.set_xticklabels([])
                     ax.set_xticks([])
-                    ax.set_ylabel(LABELS[key])
+                    ax.set_ylabel(LABELS.get(key, key))
 
                 h, l = ax.get_legend_handles_labels()
         else:
@@ -1131,25 +1127,17 @@ class StudyPlotting:
             colors = self._compare_colors()
 
             # Step 2: Create a Mosaic Plot. UQ metric keys carry a polarisation
-            # prefix now ('monopole:freq [MHz]'), so match/label on the bare QOI.
+            # prefix ('monopole:freq [MHz]'), so they are labelled by the bare QOI.
+            # A bare request picks the quantity in every polarisation, a qualified
+            # one ('monopole:R/Q') its own (see select_objectives).
             def _bare(k):
                 return k.split(':')[-1].strip()
-            available = list(df['metric'].unique())
-            # Accept a polarisation-qualified request ('monopole:R/Q [Ohm]') as well
-            # as a bare one ('R/Q [Ohm]'): compare on the bare name from BOTH sides,
-            # preferring an exact match. Comparing a stripped available name against
-            # an unstripped requested one meant a qualified `qois=` never matched.
-            metrics = []
-            for q in selected_qois:
-                hits = ([m for m in available if m == q]
-                        or [m for m in available if _bare(m) == _bare(q)])
-                for m in hits:
-                    if m not in metrics:
-                        metrics.append(m)
+            available = list(df['metric'].unique()) if not df.empty else []
+            metrics = self._fm_selection(qois, available, FM_PLOT_QOIS, objectives=True)
             if not metrics:
                 raise ValueError(
                     f"None of the specified qois are present in the UQ fundamental "
-                    f"mode results. Asked for {list(selected_qois)}; available: "
+                    f"mode results. Asked for {qois or list(FM_PLOT_QOIS)}; available: "
                     f"{available}.")
 
             layout = [[metric for metric in metrics]]
@@ -1391,7 +1379,7 @@ class StudyPlotting:
         return c0 / (float(f) * 1e6) if f else None
 
     def plot_sweep(self, x, qois='freq [MHz]', by=None, analysis='eigenmode',
-                   ax=None, show=True):
+                   ax=None, show=True, tuned='auto'):
         """Figures of merit against a swept parameter, from a :meth:`sweep`.
 
         Parameters
@@ -1399,8 +1387,8 @@ class StudyPlotting:
         x : str
             The swept variable on the horizontal axis (a column of ``sweep_table``).
         qois : str or list of str
-            The figure(s) of merit to plot, as named in :meth:`results`, one panel
-            each (default ``'freq [MHz]'``).
+            The figure(s) of merit to plot, one panel each, by full or short name
+            as :meth:`results` takes them (default ``'freq [MHz]'``).
         by : str, optional
             Another swept variable: one line per value of it. When the sweep varies
             exactly one other variable, that one is used.
@@ -1410,10 +1398,14 @@ class StudyPlotting:
             Where to draw, one per QOI.
         show : bool
             Display the figure.
+        tuned : {'auto', False}
+            As in :meth:`results`: each sweep point's current tuned version is
+            plotted when it has the results; ``False`` plots every point untuned.
 
         Returns
         -------
-        Axes, or a dict ``{qoi: Axes}`` when several QOIs are plotted.
+        Axes, or a dict ``{qoi: Axes}`` when several QOIs are plotted, keyed by
+        their full names.
         """
         table = getattr(self, 'sweep_table', None)
         if table is None or table.empty:
@@ -1431,12 +1423,13 @@ class StudyPlotting:
                              f"choose one of {others}.")
 
         qois = [qois] if isinstance(qois, str) else list(qois)
-        res = self.results(analysis)
-        missing = [q for q in qois if q not in res.columns]
-        if missing:
-            available = [c for c in res.columns if c not in swept]
-            raise ValueError(f"plot_sweep: no {analysis} results named {missing}. Run "
-                             f"the analysis on the sweep first; available: {available}.")
+        res = self.results(analysis, tuned=tuned)
+        available = [c for c in res.columns if c not in swept]
+        try:
+            qois = resolve_many(qois, available)
+        except QOIKeyError as e:
+            raise ValueError(f"plot_sweep: no {analysis} results named as asked. {e} Run "
+                             f"the analysis on the sweep first if there are none.") from None
 
         groups = [(None, res)] if by is None else list(res.groupby(by, sort=True))
         with house_style():

@@ -251,6 +251,12 @@ counts from 0:
 So the accelerating pi-mode of a 9-cell cavity is ``mode_of_interest=9``, the
 objective ``'monopole:9:R/Q [Ohm]'``, and ``cav.show_fields(mode=8)``.
 
+Where modes of several polarisations sit in one table, the key ``'<m>-<mode>'``
+names a mode: the azimuthal order first, then the mode counted from 0. The
+``mode_index`` column of ``cav.eigenmode.qois_df``, the keys of
+``cav.eigenmode_qois_all_modes`` and the per-mode UQ statistics all use it, so
+``'0-0'`` is the lowest monopole mode and ``'1-0'`` the lowest dipole mode.
+
 .. _objective-names:
 
 Objective names
@@ -272,6 +278,11 @@ objective naming a QOI or a mode the run does not produce; the message lists wha
 is available. Naming a polarisation is enough to have it solved: a UQ run adds it
 to ``eigenmode_config['polarisation']``. Wakefield objectives (``ZL``, ``ZT``)
 take no polarisation.
+
+The same names read a single result: ``cav.eigenmode.qoi('dipole:2:freq [MHz]')``
+returns the frequency of the second dipole mode. There the unit can be left out
+(``'dipole:2:freq'``), as everywhere results are read. An objective in a
+``uq_config`` or an optimisation names its quantity in full.
 
 ``mode_of_interest`` can be an int, a list, or a dict keyed by polarisation:
 

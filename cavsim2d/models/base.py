@@ -14,7 +14,8 @@ import pandas as pd
 import shutil
 import warnings
 from cavsim2d.processes.tune import last_stage_result
-from cavsim2d.solvers.eigenmode_result import pol_name, pol_number, monopole_dir
+from cavsim2d.solvers.eigenmode_result import mode_key, pol_name, pol_number, monopole_dir
+from cavsim2d.solvers.uq_results import read_uq_modes
 from cavsim2d.solvers.solver_objects import (TuneSolver, EigenmodeSolver, WakefieldSolver,
                                              MultipactingSolver, config_sample)
 from cavsim2d.solvers.fds_solver import FrequencyDomainSolver
@@ -327,13 +328,16 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
 
     @property
     def eigenmode_qois_all_modes(self):
-        """Every mode of every solved polarisation, keyed ``'<mode>-<m>'``."""
+        """Every mode of every solved polarisation, keyed ``'<m>-<mode>'``: the
+        azimuthal order first and the mode counted from 0, as in
+        ``cav.eigenmode.qois_df['mode_index']`` (``'0-0'`` is the monopole
+        fundamental, ``'1-0'`` the dipole one)."""
         all_modes = {}
         if not self.self_dir:
             return all_modes
         for pol in self._available_polarisations():
             for idx, qois in (self.eigenmode.mpole_qois(pol) or {}).items():
-                all_modes[f"{idx}-{qois.get('m', pol_number(pol))}"] = qois
+                all_modes[mode_key(qois.get('m', pol_number(pol)), idx)] = qois
         return all_modes
 
     @property
@@ -1441,7 +1445,7 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
         try:
             self.get_eigenmode_qois(config)
             if config.get('uq_config'):
-                # UQ results are written to <cav>/uq/ (uq.json, uq_all_modes.json);
+                # UQ results are written to <cav>/uq/ (uq.json, uq_modes.json);
                 # get_uq_fm_results takes that folder, not a file path.
                 self.get_uq_fm_results(os.path.join(self.self_dir, 'uq'))
         except FileNotFoundError as e:
@@ -1610,9 +1614,10 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
         with open(os.path.join(folder, 'uq.json'), 'r') as json_file:
             self.uq_fm_results = json.load(json_file)
 
-        if os.path.exists(os.path.join(folder, 'uq_all_modes.json')):
-            with open(os.path.join(folder, 'uq_all_modes.json'), 'r') as json_file:
-                self.uq_fm_results_all_modes = json.load(json_file)
+        # Keyed '<m>-<mode>' whichever order the run wrote its per-mode file in.
+        all_modes = read_uq_modes(folder)
+        if all_modes:
+            self.uq_fm_results_all_modes = all_modes
 
         # get neighbours and all qois
         neighbours = {}
@@ -1790,7 +1795,8 @@ class Cavity(CavityPlotting, AbciDeck, ABC):
 
                 p_cryo = 8 / (np.sqrt(self.freq / 500))
 
-                pdyn = v_rf * (op_field * self.l_active) / (self.R_Q * Q0 * n_cav)
+                pdyn = v_rf * (op_field * self.l_active) / (self.eigenmode.qoi('R/Q')
+                                                            * Q0 * n_cav)
 
                 pstat = (self.l_cavity * v_rf / (self.l_active * op_field * n_cav)) * p_cryo  # per cavity
                 p_wp = (inv_eta) * (pdyn + pstat)  # per cavity

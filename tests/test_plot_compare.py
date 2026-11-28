@@ -6,17 +6,15 @@ import matplotlib.pyplot as plt
 from cavsim2d.study import Study
 
 class DummyCavity:
+    """Stands in for a solved cavity: the comparison plots read its
+    ``eigenmode_qois``, as they read a real cavity's."""
     def __init__(self, name, plot_label, color, freq, e, b, k_cc, R_Q, G, GR_Q):
         self.name = name
         self.plot_label = plot_label
         self.color = color
-        self.freq = freq
-        self.e = e
-        self.b = b
-        self.k_cc = k_cc
-        self.R_Q = R_Q
-        self.G = G
-        self.GR_Q = GR_Q
+        self.eigenmode_qois = {'freq [MHz]': freq, 'Epk/Eacc []': e,
+                               'Bpk/Eacc [mT/MV/m]': b, 'kcc [%]': k_cc,
+                               'R/Q [Ohm]': R_Q, 'G [Ohm]': G, 'GR/Q [Ohm^2]': GR_Q}
 
 def test_plot_compare_fm_scatter_defaults(tmp_path):
     # Setup mock cavities

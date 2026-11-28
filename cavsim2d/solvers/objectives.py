@@ -19,6 +19,7 @@ import json
 import os
 
 from cavsim2d.solvers.eigenmode_result import pol_name, pol_number
+from cavsim2d.utils.qoi_names import QOIKeyError, find, resolve
 
 SEP = ':'
 
@@ -137,6 +138,52 @@ def objective_polarisations(objectives):
     return sorted({pol_number(o.pol) for o in parse_objectives(objectives)})
 
 
+def _split_key(entry):
+    """``(pol, mode, qoi)`` of a result key. An unqualified key is the monopole's,
+    which is what such keys meant before objectives named a polarisation."""
+    if is_qualified(entry):
+        try:
+            obj = parse_objective(entry)
+            return obj.pol, obj.mode, obj.qoi
+        except ValueError:
+            pass
+    return 'monopole', None, str(entry)
+
+
+def select_objectives(requested, available):
+    """The entries of *available* that the names in *requested* pick, in order.
+
+    *available* holds result keys named like objectives (``'monopole:R/Q [Ohm]'``,
+    ``'dipole:2:freq [MHz]'``) or bare legacy keys. A qualified request picks its
+    own polarisation and mode; an unqualified one picks the quantity in every
+    polarisation. The quantity may be written as briefly as anywhere results are
+    read (``'R/Q'``, ``'ff'``; see :mod:`cavsim2d.utils.qoi_names`). A single string
+    is one request.
+
+    Raises :class:`~cavsim2d.utils.qoi_names.QOIKeyError` for a name that picks
+    nothing, and ``ValueError`` for an unknown polarisation.
+    """
+    requested = [requested] if isinstance(requested, str) else list(requested)
+    entries = [(e, *_split_key(e)) for e in available]
+    picked = []
+    for name in requested:
+        if is_qualified(name):
+            want = parse_objective(name)
+            pool = [(e, q) for e, p, m, q in entries if p == want.pol and m == want.mode]
+            if not pool:
+                where = want.pol + (f' mode {want.mode}' if want.mode else '')
+                raise QOIKeyError(
+                    f"{name!r}: none of these results are for {where}. They hold: "
+                    f"{', '.join(repr(e) for e, *_ in entries)}.")
+            qoi = want.qoi
+        else:
+            pool = [(e, q) for e, p, m, q in entries]
+            qoi = name
+        key = resolve(qoi, dict.fromkeys(q for _, q in pool))
+        picked.extend(e for e, q in pool if q == key and e not in picked)
+    return picked
+
+
 def _load(path):
     if not os.path.exists(path):
         return None
@@ -177,10 +224,12 @@ def read_objective_values(eigenmode_dir, objectives):
                 f"objective {obj.text!r}: no {where} under {eigenmode_dir}. Add "
                 f"{obj.pol!r} to eigenmode_config['polarisation'] and rerun.")
         if obj.qoi not in qois:
-            available = ', '.join(sorted(k for k, v in qois.items()
-                                         if isinstance(v, (int, float))))
+            numeric = [k for k, v in qois.items() if isinstance(v, (int, float))]
+            meant = find(obj.qoi, numeric)
+            hint = (f" Objectives name the quantity in full: "
+                    f"'{obj.pol}{SEP}{meant}'." if meant else '')
             raise ValueError(
-                f"objective {obj.text!r}: unknown QOI {obj.qoi!r}.\n"
-                f"Available for polarisation {obj.pol!r}: {available}")
+                f"objective {obj.text!r}: unknown QOI {obj.qoi!r}.{hint}\n"
+                f"Available for polarisation {obj.pol!r}: {', '.join(sorted(numeric))}")
         values[obj.column] = qois[obj.qoi]
     return values

@@ -25,7 +25,8 @@ def main():
                          'mesh_config': {'h': 15, 'p': 3}})
 
     print("\nFundamental-mode figures of merit:")
-    print(study.summary().round(3).to_string())
+    print(study.summary(['freq', 'R/Q', 'ff', 'G', 'Epk/Eacc', 'Bpk/Eacc', 'kcc'])
+          .round(3).to_string())
 
     cav1.plot('geometry', show=False)
     savefig(os.path.join(out, 'geometry_single_cell.png'))

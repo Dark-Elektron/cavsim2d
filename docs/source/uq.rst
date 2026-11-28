@@ -23,7 +23,7 @@ Put the ``uq_config`` inside the configuration of the run:
     }
     study.run_eigenmode({'uq_config': uq_config})
 
-    study.uq_fm_results                          # mean ('expe') and spread ('stdDev')
+    study.eigenmode.uq_df                        # nominal, mean and spread, a table
     study.eigenmode.plot_fm_scatter(uq=True)     # mean and spread beside the nominal
 
 The same ``uq_config`` goes into a wakefield run, a tune or an optimisation:
@@ -54,6 +54,35 @@ How the dimension then varies depends on ``method``:
 ``Stroud3`` needs the fewest solves, twice the number of varied dimensions, and gives
 the mean and the standard deviation. ``['normal', N]`` costs ``N`` solves, but gives
 the whole distribution, which ``cav.eigenmode.plot_fm_distribution()`` draws.
+
+Reading the results
+*******************
+``cav.eigenmode.uq_df`` is a table of the run's statistics, one row per objective:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 80
+
+   * - Column
+     - Meaning
+   * - ``nominal``
+     - The value of the unperturbed cavity.
+   * - ``mean``
+     - The mean over the perturbed shapes.
+   * - ``std``
+     - Their standard deviation: the spread the tolerances cause.
+   * - ``skew``, ``kurtosis``
+     - The shape of the distribution.
+   * - ``se_mean``, ``se_std``
+     - With a sampling method (``['normal', N]``, ``['lhs', N]``) only: how
+       uncertain the mean and the standard deviation themselves are. Raise ``N``
+       until they are small enough.
+
+``study.eigenmode.uq_df`` puts every cavity's table in one, indexed by cavity and
+objective, so ``study.eigenmode.uq_df.loc['tesla']`` is one cavity's. A wakefield
+run's statistics are in ``cav.wakefield.uq_df`` and ``study.wakefield.uq_df``. Both
+read the saved results, so they also work on a project reopened with
+``Study.load()``.
 
 Settings
 ********

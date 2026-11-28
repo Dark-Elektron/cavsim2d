@@ -15,8 +15,11 @@ from cavsim2d.utils.integrity import guard_runs, notice_tuned_versions, warn_if_
 from cavsim2d.analysis.impedance import (impedance_frame, impedance_unit, classify_modes,
                                          pml_stable_modes, reconstruct_impedance,
                                          reconstruct_impedance_qnm)
-from cavsim2d.solvers.eigenmode_result import (EigenmodeResult, MPOLE_NAMES, pol_name,
-                                               pol_number, monopole_dir)
+from cavsim2d.solvers.eigenmode_result import (EigenmodeResult, MPOLE_NAMES, parse_mode_key,
+                                               pol_name, pol_number, monopole_dir)
+from cavsim2d.solvers.objectives import is_qualified, parse_objective, select_objectives
+from cavsim2d.solvers.uq_results import read_json, read_uq_modes, uq_frame
+from cavsim2d.utils.qoi_names import QOIDict, QOIKeyError, find, resolve
 from cavsim2d.utils.style import house_style, WARM, polarisation_color, shades
 from cavsim2d.utils.slope_triangles import add_slope_triangles
 from cavsim2d.processes.eigenmode import run_eigenmode_parallel, run_eigenmode_s
@@ -42,7 +45,11 @@ class EigenmodeSolver(_ConfigSampleMixin):
     ------
     - ``cav.eigenmode.config``         — solver configuration
     - ``cav.eigenmode.config_sample``  — the default config, to edit and pass to run()
-    - ``cav.eigenmode.qois``           — QOIs of the accelerating (pi) mode
+    - ``cav.eigenmode.qois``           — QOIs of the accelerating (pi) mode; read
+      them by full or short name, ``qois['R/Q [Ohm]']`` or ``qois['R/Q']``
+    - ``cav.eigenmode.qoi('dipole:2:R/Q')`` — one QOI of any polarisation and mode
+    - ``cav.eigenmode.qois_df``        — every mode of every polarisation, a table
+    - ``cav.eigenmode.uq_df``          — the statistics of a UQ run, a table
     - ``cav.eigenmode.modes``          — list of all EigenmodeResult objects
     - ``cav.eigenmode[i]``             — i‑th mode
     - ``cav.eigenmode[i].frequency``
@@ -94,18 +101,105 @@ class EigenmodeSolver(_ConfigSampleMixin):
     @property
     def qois(self):
         """QOIs of the monopole mode of interest (the accelerating pi-mode by
-        default); empty before the eigenmode analysis has run."""
+        default); empty before the eigenmode analysis has run.
+
+        The keys are the full names, with their units (``'R/Q [Ohm]'``), and a
+        read also takes the name without its unit (``qois['R/Q']``,
+        ``qois['ff']``); see :mod:`cavsim2d.utils.qoi_names`. A name that matches
+        nothing raises a ``KeyError`` listing the closest ones."""
         folder = self._results_folder(0)
         if folder is None:
-            return {}
+            return QOIDict()
         if self._qois is None:
-            qoi_path = folder / 'qois.json'
-            if qoi_path.exists():
-                with open(qoi_path, 'r') as f:
-                    self._qois = json.load(f)
-            else:
-                self._qois = {}
+            self._qois = QOIDict(read_json(folder / 'qois.json'))
         return self._qois
+
+    def qoi(self, name):
+        """One quantity of interest, named by itself or like an objective.
+
+        A bare name reads the monopole mode of interest, the dict :attr:`qois`
+        holds. A name with a polarisation reads that polarisation's mode of
+        interest, and one with a mode too reads that mode, counted from 1 as in
+        objective names::
+
+            cav.eigenmode.qoi('R/Q')               # monopole mode of interest
+            cav.eigenmode.qoi('dipole:R/Q_t')      # the dipole's mode of interest
+            cav.eigenmode.qoi('dipole:2:freq')     # the second dipole mode
+            cav.eigenmode.qoi('monopole:9:ff [%]') # mode 9, e.g. a 9-cell pi-mode
+
+        The quantity may leave its unit out, as everywhere results are read.
+
+        Raises
+        ------
+        KeyError
+            When the polarisation or the mode has no results, or the quantity is
+            not among them (the message lists the closest names).
+        ValueError
+            For an unknown polarisation or a mode below 1.
+        """
+        if not is_qualified(name):
+            qois = self.qois
+            if not qois:
+                raise QOIKeyError(f"{name!r}: {self.cavity.name} has no monopole "
+                                  f"eigenmode results. Run cav.eigenmode.run() first.")
+            return qois[name]
+        obj = parse_objective(name)
+        if obj.mode is None:
+            qois = self._read_pol_file(obj.pol, 'qois.json')
+        else:
+            modes = self._read_pol_file(obj.pol, 'qois_all_modes.json')
+            qois = modes.get(str(obj.mode - 1)) if modes else None
+            if modes and qois is None:
+                raise QOIKeyError(f"{name!r}: {self.cavity.name} has {len(modes)} "
+                                  f"{obj.pol} modes, so there is no mode {obj.mode}. "
+                                  f"Raise eigenmode_config['n_modes'].")
+        if not qois:
+            raise QOIKeyError(f"{name!r}: {self.cavity.name} has no {obj.pol} eigenmode "
+                              f"results. Run cav.eigenmode.run(polarisation="
+                              f"{obj.pol!r}) first.")
+        return QOIDict(qois)[obj.qoi]
+
+    @property
+    def uq_results(self):
+        """The statistics of the eigenmode UQ run as ``uq.json`` stores them,
+        ``{objective: {'expe': [mean], 'stdDev': [std], ...}}``; empty before a
+        UQ run. :attr:`uq_df` is the same as a table."""
+        folder = self._uq_folder()
+        return read_json(folder / 'uq.json') if folder is not None else {}
+
+    @property
+    def uq_df(self):
+        """The statistics of the eigenmode UQ run, one row per objective.
+
+        Columns: ``nominal`` (this cavity's own value, from :meth:`qoi`),
+        ``mean``, ``std`` (the spread over the perturbed shapes, one standard
+        deviation), ``skew``, ``kurtosis``, and for a sampling method
+        (``['normal', N]``, ``['LHS', N]``, ...) ``se_mean`` and ``se_std``, the
+        standard errors of the mean and of the standard deviation. Indexed by
+        the objective names the ``uq_config`` gave. Empty before a UQ run.
+
+        >>> cav.eigenmode.uq_df[['nominal', 'mean', 'std']]
+        """
+        def nominal(objective):
+            try:
+                return float(self.qoi(objective))
+            except (KeyError, ValueError, TypeError):
+                return np.nan
+        return uq_frame(self.uq_results, nominal=nominal)
+
+    def _uq_folder(self):
+        """``<cavity>/uq/`` when the cavity has a workspace, else None; warns when
+        the UQ results there belong to another geometry."""
+        if not self.cavity.self_dir:
+            return None
+        folder = Path(self.cavity.self_dir) / 'uq'
+        warn_if_stale(self.cavity, folder, 'The UQ results')
+        return folder
+
+    def _read_pol_file(self, pol, fname):
+        """A result file of polarisation *pol*, or ``{}`` when it has none."""
+        folder = self._results_folder(pol)
+        return read_json(folder / fname) if folder is not None else {}
 
     @property
     def modes(self):
@@ -467,8 +561,9 @@ class EigenmodeSolver(_ConfigSampleMixin):
         return fig, axes
 
     def mpole_qois(self, pol, all_modes=True):
-        """QOIs of an m-pole solve, keyed by mode index (``all_modes=True``)
-        or just the fundamental mode's dict."""
+        """QOIs of an m-pole solve, keyed by mode index counted from 0
+        (``all_modes=True``), or just the dict of its mode of interest. Each
+        mode's dict takes short names, like :attr:`qois`."""
         fname = 'qois_all_modes.json' if all_modes else 'qois.json'
         folder = self._results_folder(pol)
         if folder is None:
@@ -478,8 +573,10 @@ class EigenmodeSolver(_ConfigSampleMixin):
             warning(f"No {pol_name(pol_number(pol))} eigenmode results found at {path}. "
                  f"Run eigenmode analysis with 'polarisation' set in the config.")
             return {}
-        with open(path, 'r') as f:
-            return json.load(f)
+        data = read_json(path)
+        if not all_modes:
+            return QOIDict(data)
+        return {idx: QOIDict(q) for idx, q in data.items()}
 
     def mpole_modes(self, pol):
         """All computed m-pole eigenmodes as a list of EigenmodeResult."""
@@ -912,10 +1009,12 @@ class EigenmodeSolver(_ConfigSampleMixin):
         if quantity == 'Q':
             col = next((c for c in self.Q_EXT_COLUMNS if c in df.columns), 'Q []')
             return col, r'$Q$'
-        if quantity not in df.columns:
-            error(f"{quantity!r} is not a column of the eigenmode results")
+        try:
+            col = resolve(quantity, df.columns)
+        except QOIKeyError as e:
+            error(f"{e} (the columns of the eigenmode results)")
             return None, None
-        return quantity, quantity
+        return col, col
 
     def plot_impedance(self, kind='longitudinal', ax=None, span=None,
                        n_points=8001, Q=None, unit='k', model='rlc', modes=None,
@@ -1100,30 +1199,28 @@ class EigenmodeSolver(_ConfigSampleMixin):
     def _gather_modes(self, var='freq [MHz]', uq=True):
         """Every eigenmode as ``(m, mode_index, mean, std|None)`` for *var*.
 
-        Reads the per-mode UQ distribution (``<cav>/uq/uq_all_modes.json``, keyed
-        ``'<mode index>-<m>'``) when ``uq`` and it exists — so each mode carries
-        the mean and standard deviation of *var* over the perturbed geometries —
-        else the deterministic modes from :attr:`qois_df` (``std=None``)."""
+        Reads the per-mode UQ distribution (``<cav>/uq/uq_modes.json``, keyed
+        ``'<m>-<mode index>'``; see :func:`~cavsim2d.solvers.uq_results.read_uq_modes`)
+        when ``uq`` and it exists — so each mode carries the mean and standard
+        deviation of *var* over the perturbed geometries — else the deterministic
+        modes from :attr:`qois_df` (``std=None``). *var* may be a short name
+        (``'freq'``, ``'R/Q'``)."""
         out = []
-        if uq:
-            path = os.path.join(self.cavity.uq_dir, 'uq_all_modes.json')
-            if os.path.exists(path):
-                with open(path) as f:
-                    allm = json.load(f)
-                for key, qois in allm.items():
-                    fd = qois.get(var)
-                    if fd is None:
-                        continue
-                    parts = str(key).split('-')
-                    mode_i = int(parts[0])
-                    m = int(parts[1]) if len(parts) > 1 else 0
-                    out.append((m, mode_i, float(fd['expe'][0]),
-                                float(fd['stdDev'][0])))
-                if out:
-                    return out
-            info("No per-mode UQ results (uq_all_modes.json) — falling back to "
-                 "the deterministic modes.")
         df = self.qois_df
+        if df is not None and not df.empty:
+            var = resolve(var, df.columns)
+        if uq:
+            for key, stats in read_uq_modes(self._uq_folder()).items():
+                name = find(var, stats)
+                if name is None:
+                    continue
+                m, mode_i = parse_mode_key(key)
+                out.append((m, mode_i, float(stats[name]['expe'][0]),
+                            float(stats[name]['stdDev'][0])))
+            if out:
+                return out
+            info("No per-mode UQ results (uq_modes.json) — falling back to "
+                 "the deterministic modes.")
         if df is not None and not df.empty and var in df:
             for _, r in df.sort_values('freq [MHz]').iterrows():
                 out.append((int(r['m']), int(r['mode']) if 'mode' in r else 0,
@@ -1345,8 +1442,9 @@ class EigenmodeSolver(_ConfigSampleMixin):
         ``<cav>/uq/table.csv`` (one row per perturbed geometry).
 
         Reproduces WEPB015 Fig. 3 (the FM distributions). ``qois`` selects/orders
-        columns (bare names like ``'freq [MHz]'`` match a polarisation-prefixed
-        column); default is every numeric column. Needs a Monte-Carlo UQ sweep
+        columns: a bare or short name (``'freq'``, ``'R/Q [Ohm]'``) picks that
+        quantity in every polarisation, an objective name (``'monopole:R/Q'``) just
+        that one; default is every numeric column. Needs a Monte-Carlo UQ sweep
         (``uq_config`` with ``method=['normal', N]``) for a real distribution."""
         path = os.path.join(self.cavity.uq_dir, 'table.csv')
         if not os.path.exists(path):
@@ -1357,12 +1455,7 @@ class EigenmodeSolver(_ConfigSampleMixin):
 
         def _bare(c):
             return c.split(':')[-1].strip()
-        if qois is None:
-            cols = list(df.columns)
-        else:
-            if isinstance(qois, str):
-                qois = [qois]
-            cols = [c for q in qois for c in df.columns if _bare(c) == q or c == q]
+        cols = list(df.columns) if qois is None else select_objectives(qois, df.columns)
         if not cols:
             info("None of the requested qois are in the UQ table.")
             return None

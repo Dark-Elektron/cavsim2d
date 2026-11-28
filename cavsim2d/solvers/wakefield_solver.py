@@ -14,6 +14,8 @@ from cavsim2d.solvers.wakefield import WakefieldBackend, WakefieldResult, get_ba
 from cavsim2d.solvers._shared import _maybe_show, _require_vacuum, _z_axis_label
 from cavsim2d.solvers.configs import (_ConfigSampleMixin, _user_config,
                                       DEFAULT_WAKEFIELD_CONFIG, merge_config)
+from cavsim2d.solvers.uq_results import read_json, uq_frame
+from cavsim2d.utils.qoi_names import QOIDict
 
 
 # ---------------------------------------------------------------------------
@@ -27,7 +29,9 @@ class WakefieldSolver(_ConfigSampleMixin):
     ------
     - ``cav.wakefield.config``
     - ``cav.wakefield.config_sample`` — the default config, to edit and pass to run()
-    - ``cav.wakefield.qois``     — loss and kick factors of the main run
+    - ``cav.wakefield.qois``     — loss and kick factors of the main run; read them
+      by full or short name, ``qois['|k_loss| [V/pC]']`` or ``qois['k_loss']``
+    - ``cav.wakefield.uq_df``    — the statistics of a wakefield UQ run, a table
     - ``cav.wakefield.wake_z``   — longitudinal wake DataFrame
     - ``cav.wakefield.wake_t``   — transverse wake DataFrame
     - ``cav.wakefield.impedance(kind, unit=...)`` — impedance frame
@@ -97,23 +101,43 @@ class WakefieldSolver(_ConfigSampleMixin):
     def qois(self):
         """The main run's normalised scalar QOIs — always reported: loss/kick
         factors ``|k_loss| [V/pC]``, ``k_FM [V/pC]``, ``k_loss_HOM [V/pC]``,
-        ``|k_kick| [V/pC/m]``."""
+        ``|k_kick| [V/pC/m]``. A read also takes the name without its unit and
+        bars, ``qois['k_loss']``; see :mod:`cavsim2d.utils.qoi_names`."""
         if not self._has_results_folder():
-            return {}
+            return QOIDict()
         if self._qois is None:
-            self._qois = self.backend.read_qois(self.cavity)
+            self._qois = QOIDict(self.backend.read_qois(self.cavity))
         return self._qois
 
     @property
     def qois_op(self):
         """The operating-point QOIs (per operating point / bunch length: P_HOM,
         loss/kick, …), produced only when ``operating_points`` were given. Empty
-        dict otherwise. Distinct from :attr:`qois`, the main-run factors."""
+        dict otherwise. Distinct from :attr:`qois`, the main-run factors. Each
+        bunch length's dict takes short names, like :attr:`qois`."""
         if not self._has_results_folder():
             return {}
         # The process layer writes this table, whatever backend ran, so the base
         # reader serves every backend (a custom one need not implement it).
-        return WakefieldBackend.read_qois_op(self.cavity)
+        return {tag: QOIDict(q) if isinstance(q, dict) else q
+                for tag, q in WakefieldBackend.read_qois_op(self.cavity).items()}
+
+    @property
+    def uq_results(self):
+        """The statistics of the wakefield UQ run as its ``uq.json`` stores them
+        (``<cavity>/wakefield/uq/``); empty before one. :attr:`uq_df` is the same
+        as a table."""
+        if not self._has_results_folder():
+            return {}
+        return read_json(self.folder / 'uq' / 'uq.json')
+
+    @property
+    def uq_df(self):
+        """The statistics of the wakefield UQ run, one row per objective (for an
+        impedance objective, one per frequency window): ``mean``, ``std``,
+        ``skew``, ``kurtosis``, and ``se_mean``/``se_std`` for a sampling method.
+        Empty before a UQ run."""
+        return uq_frame(self.uq_results)
 
     # -- Actions ------------------------------------------------------------
 

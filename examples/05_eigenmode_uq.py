@@ -38,9 +38,8 @@ def main():
         },
     })
 
-    print("\nMean and standard deviation of each objective:")
-    for name, stats in study.uq_fm_results['uq_cell'].items():
-        print(f"    {name}: {stats['expe'][0]:.4g} +/- {stats['stdDev'][0]:.3g}")
+    print("\nNominal value, mean and standard deviation of each objective:")
+    print(cav.eigenmode.uq_df[['nominal', 'mean', 'std']].to_string(float_format='%.4g'))
 
     # Each QOI as its mean with a +/-1 sigma error bar, beside the design point
     study.eigenmode.plot_fm_scatter(uq=True, show=False)

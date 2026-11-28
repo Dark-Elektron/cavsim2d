@@ -15,6 +15,22 @@ from cavsim2d.utils.style import house_style
 from cavsim2d.solvers._shared import _accelerating_mode_row, _maybe_show
 from cavsim2d.solvers.configs import (_ConfigSampleMixin, _user_config, DEFAULT_TUNE_CONFIG,
                                       merge_config)
+from cavsim2d.utils.qoi_names import QOIDict
+
+
+def _stage_view(record):
+    """One stage of a tune record as :attr:`TuneSolver.qois` gives it: short names
+    work (``['freq']``), and the frequency reached, stored as ``'FREQ'``, is also
+    under the name the eigenmode results use, ``'freq [MHz]'``. The QOIs a
+    QOI-constrained tune reached (``'QOIS'``) take short names too."""
+    if not isinstance(record, dict):
+        return record
+    view = QOIDict(record)
+    if 'FREQ' in record and not dict.__contains__(view, 'freq [MHz]'):
+        view['freq [MHz]'] = record['FREQ']
+    if isinstance(record.get('QOIS'), dict):
+        view['QOIS'] = QOIDict(record['QOIS'])
+    return view
 
 
 # ---------------------------------------------------------------------------
@@ -33,7 +49,7 @@ class TuneSolver(_ConfigSampleMixin):
     ------
     - ``cav.tune.config``         — tuning configuration dict
     - ``cav.tune.config_sample``  — the default config, to edit and pass to run()
-    - ``cav.tune.qois``           — ``tune_res.json`` contents
+    - ``cav.tune.qois``           — ``tune_res.json`` contents, one dict per stage
     - ``cav.tune.convergence``    — iteration‐history DataFrame
     - ``cav.tune.plot_convergence()``
     """
@@ -77,17 +93,23 @@ class TuneSolver(_ConfigSampleMixin):
     @property
     def qois(self):
         """``tune_res.json`` contents: the tuned parameters and reached
-        frequency, keyed by cell type."""
+        frequency, keyed by stage (the cell type, or ``'qoi'``, ``'staged'``,
+        ``'family'``). Each stage holds ``'parameters'``, ``'TUNED VARIABLES'``
+        and the frequency reached, ``'FREQ'``, also given as ``'freq [MHz]'``;
+        its keys can be read by short name (``['freq']``)."""
         folder = self._results_folder()
         if folder is None:
             return {}
         if self._qois is None:
             res_path = folder / 'tune_res.json'
+            data = {}
             if res_path.exists():
                 with open(res_path, 'r') as f:
-                    self._qois = json.load(f)
+                    data = json.load(f)
+            if 'FREQ' in data and 'parameters' in data:       # legacy flat record
+                self._qois = _stage_view(data)
             else:
-                self._qois = {}
+                self._qois = {stage: _stage_view(rec) for stage, rec in data.items()}
         return self._qois
 
     @property

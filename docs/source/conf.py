@@ -153,6 +153,7 @@ html_static_path = ['_static']
 # (see the file's own comments for what each rule is for).
 html_css_files = ['cavsim2d.css']
 html_logo = "../images/cavsim2d_logo.svg"
+html_favicon = "../images/cavsim2d_favicon.svg"
 
 # Enable numref
 numfig = True
