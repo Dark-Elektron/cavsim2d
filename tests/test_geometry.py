@@ -9,7 +9,10 @@ pytest.importorskip("netgen")
 
 from ngsolve import CoefficientFunction, Integrate, Mesh
 
-from cavsim2d import EllipticalCavity, EllipticalCavityFlatTop, SplineCavity, Study
+from scipy.special import jn_zeros
+
+from cavsim2d import EllipticalCavity, EllipticalCavityFlatTop, Pillbox, SplineCavity, Study
+from cavsim2d.constants import c0
 from cavsim2d.geometry import Profile
 from cavsim2d.geometry.contours import quarter_cell_profile, DegenerateGeometry
 from cavsim2d.solvers.NGSolve.eigen_ngsolve import NGSolveMEVP, get_boundary_nodes
@@ -67,6 +70,51 @@ def test_pillbox_meshes_natively():
     from cavsim2d import Pillbox
     assert_meshes_natively(Pillbox(1, [100, 100, 20, 0, 0], beampipe='none'))
     assert_meshes_natively(Pillbox(2, [100, 100, 20, 20, 30], beampipe='both'))
+
+
+def test_a_move_to_the_current_point_adds_no_segment():
+    """A zero-length segment bounds nothing, and OCC kills the process on one (an
+    access violation, not an exception), so a profile never holds one."""
+    p = (Profile()
+         .start(0, 0)
+         .line_to(0, 0.1, 'PMC')
+         .line_to(0, 0.1, 'PEC')           # goes nowhere: dropped
+         .line_to(0.2, 0.1, 'PEC')
+         .line_to(0.2, 0, 'PMC')
+         .line_to(0.2, 0, 'PMC')           # nowhere again
+         .close('AXI'))
+    assert len(p._segs) == 4
+    assert p.mesh(maxh=0.03).ne > 0
+
+
+def _pillbox_monopoles(project_dir, name, n_cells, dims, beampipe):
+    cav = Pillbox(n_cells, dims, beampipe=beampipe, name=name)
+    cav.set_workspace(os.path.join(project_dir, name))
+    cav.eigenmode.run({'mesh_config': {'h': 8, 'p': 3}, 'n_modes': n_cells + 1})
+    df = cav.eigenmode.qois_df
+    return df[df['m'] == 0].sort_values('freq [MHz]')['freq [MHz]'].to_numpy()
+
+
+def test_butted_pillbox_cells_share_an_infinitely_thin_wall(project_dir):
+    """``S = 0`` butts the cells, as the docstring says: the end plates of neighbouring
+    cells coincide, netgen meshes them as a slit (a wall of zero thickness), and the
+    passband is the limit of a vanishing drift. It used to kill the process inside
+    OCC, on the zero-length drift segment."""
+    assert_meshes_natively(Pillbox(2, [100, 100, 20, 0, 50], beampipe='both'))
+    butted = _pillbox_monopoles(project_dir, 'butted', 2, [100, 100, 20, 0, 50], 'both')
+    thin = _pillbox_monopoles(project_dir, 'thin', 2, [100, 100, 20, 0.01, 50], 'both')
+    assert butted[0] == pytest.approx(thin[0], rel=1e-4)       # 0-mode
+    # the pi-mode feels the knife edge at the iris, which a 10 um drift resolves
+    # better at this mesh; the gap closes as h shrinks
+    assert butted[1] == pytest.approx(thin[1], rel=5e-4)
+
+
+def test_closed_pillbox_matches_tm010(project_dir):
+    """``Ri = 0`` closes the end plates: the aperture segments have no length and
+    are dropped, leaving a closed cylinder whose TM010 frequency is
+    2.405 c / (2 pi R)."""
+    f = _pillbox_monopoles(project_dir, 'closed', 1, [100, 100, 0, 0, 0], 'none')
+    assert f[0] == pytest.approx(jn_zeros(0, 1)[0] * c0 / (2 * np.pi * 0.1) / 1e6, rel=1e-6)
 
 
 def test_pillbox_profile_native_matches_gmsh(project_dir):

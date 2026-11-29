@@ -182,11 +182,24 @@ class Profile:
         return self
 
     def line_to(self, z, r, boundary):
-        """Straight segment from the current point to (z, r), tagged *boundary*."""
+        """Straight segment from the current point to (z, r), tagged *boundary*.
+
+        A move to the current point adds nothing: a segment of zero length bounds
+        nothing, and OCC kills the process on one instead of raising. Models
+        produce them for a zero dimension, e.g. a multicell :class:`Pillbox` with no
+        drift between its cells.
+        """
+        if self._coincides(self._pts[-1], (z, r)):
+            return self
         i0 = len(self._pts) - 1
         self._pts.append((float(z), float(r)))
         self._segs.append({'kind': 'line', 'i0': i0, 'i1': i0 + 1, 'name': boundary})
         return self
+
+    @staticmethod
+    def _coincides(p, q, tol=1e-12):
+        """Whether two points [m] are the same to within *tol* metres."""
+        return abs(float(p[0]) - float(q[0])) <= tol and abs(float(p[1]) - float(q[1])) <= tol
 
     def arc_to(self, z, r, through, boundary):
         """Circular arc from the current point to (z, r) passing through the
@@ -634,8 +647,11 @@ class Profile:
 
     def close(self, boundary):
         """Straight segment from the current point back to the start, tagged
-        *boundary* (typically the axis)."""
+        *boundary* (typically the axis). Nothing is added when the contour is
+        already back at its start (see :meth:`line_to`)."""
         i0 = len(self._pts) - 1
+        if i0 > 0 and self._coincides(self._pts[i0], self._pts[0]):
+            return self
         self._segs.append({'kind': 'line', 'i0': i0, 'i1': 0, 'name': boundary})
         return self
 

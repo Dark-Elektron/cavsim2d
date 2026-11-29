@@ -176,33 +176,39 @@ class StudyEigenmode(_ConfigSampleMixin, _StudyNamespace):
         return ax
 
     # -- Fundamental-mode comparison plots (were Study.plot_compare_fm_*) -----
-    def plot_fm_scatter(self, ncols=3, uq=False, qois=None, show=True, tuned='auto'):
+    def plot_fm_scatter(self, ncols=3, uq=False, qois=None, show=True, tuned='auto',
+                        show_stats=True):
         """Scatter each cavity's fundamental-mode QOIs (optionally UQ mean±std).
 
         With ``uq=True`` each QOI is a mean with a ±1σ error bar and the nominal
-        design point overlaid — the built-in UQ figure-of-merit comparison. A
-        cavity's current tuned version stands in for it when it has the results;
+        design point overlaid — the built-in UQ figure-of-merit comparison — and
+        each panel states every cavity's mean and standard deviation in its
+        bottom-right corner (``show_stats=False`` leaves them out). A cavity's
+        current tuned version stands in for it when it has the results;
         ``tuned=False`` compares every cavity untuned.
         """
-        axd = self._view('eigenmode', tuned, uq=uq)._fm_scatter_impl(ncols=ncols, uq=uq,
-                                                                     qois=qois)
+        axd = self._view('eigenmode', tuned, uq=uq)._fm_scatter_impl(
+            ncols=ncols, uq=uq, qois=qois, show_stats=show_stats)
         _maybe_show(show)
         return axd
 
-    def plot_fm_bar(self, ncols=3, uq=False, qois=None, show=True, tuned='auto'):
-        """Bar chart of each cavity's fundamental-mode QOIs (optionally UQ); a
-        cavity's current tuned version stands in for it when it has the results."""
-        axd = self._view('eigenmode', tuned, uq=uq)._fm_bar_impl(ncols=ncols, uq=uq,
-                                                                 qois=qois)
+    def plot_fm_bar(self, ncols=3, uq=False, qois=None, show=True, tuned='auto',
+                    show_stats=True):
+        """Bar chart of each cavity's fundamental-mode QOIs (optionally UQ, with
+        each mean and standard deviation written in the panel's bottom-right
+        corner unless ``show_stats=False``); a cavity's current tuned version
+        stands in for it when it has the results."""
+        axd = self._view('eigenmode', tuned, uq=uq)._fm_bar_impl(
+            ncols=ncols, uq=uq, qois=qois, show_stats=show_stats)
         _maybe_show(show)
         return axd
 
     def plot_compare(self, kind='scatter', uq=False, ncols=3, qois=None, show=True,
-                     tuned='auto'):
+                     tuned='auto', show_stats=True):
         """Dispatch to :meth:`plot_fm_scatter` (``kind='scatter'``) or
         :meth:`plot_fm_bar` (``kind='bar'``)."""
         r = self._view('eigenmode', tuned, uq=uq)._eigenmode_compare_impl(
-            kind=kind, uq=uq, ncols=ncols, qois=qois)
+            kind=kind, uq=uq, ncols=ncols, qois=qois, show_stats=show_stats)
         _maybe_show(show)
         return r
 
@@ -295,44 +301,55 @@ class StudyWakefield(_ConfigSampleMixin, _StudyNamespace):
 
     # -- HOM / power comparison plots (were Study.plot_compare_{hom,power}_*) --
     def plot_hom_scatter(self, op_points_list=None, ncols=3, uq=False, figsize=(12, 3),
-                         qois=None, show=True, tuned='auto'):
+                         qois=None, show=True, tuned='auto', show_stats=True):
         """Scatter each cavity's higher-order-mode QOIs (optionally UQ mean±std).
 
         ``op_points_list`` names the operating points for the per-operating-point
         QOIs (``k_loss``, ``k_kick``, ``p_hom``). Omit it with ``uq=True`` to plot
         a wakefield UQ run whose objectives are impedance windows instead
         (``ZL``/``ZT`` peaks): one panel per window, each cavity's mean with its
-        ±1σ error bar. A cavity's current tuned version stands in for it when it
-        has the results; ``tuned=False`` compares every cavity untuned."""
+        ±1σ error bar. With ``uq=True`` each panel also states every mean and
+        standard deviation in its bottom-right corner (``show_stats=False``
+        leaves them out). A cavity's current tuned version stands in for it when
+        it has the results; ``tuned=False`` compares every cavity untuned."""
         axd = self._view('wakefield', tuned, uq=uq)._hom_scatter_impl(
-            op_points_list, ncols=ncols, uq=uq, figsize=figsize, qois=qois)
+            op_points_list, ncols=ncols, uq=uq, figsize=figsize, qois=qois,
+            show_stats=show_stats)
         _maybe_show(show)
         return axd
 
     def plot_hom_bar(self, op_points_list=None, ncols=3, uq=False, figsize=(12, 3),
-                     qois=None, show=True, tuned='auto'):
-        """Bar chart of each cavity's higher-order-mode QOIs (optionally UQ).
+                     qois=None, show=True, tuned='auto', show_stats=True):
+        """Bar chart of each cavity's higher-order-mode QOIs (optionally UQ, with
+        each mean and standard deviation in the panel's bottom-right corner unless
+        ``show_stats=False``).
 
         ``op_points_list`` may be omitted with ``uq=True`` for impedance-window
         objectives — see :meth:`plot_hom_scatter`."""
         axd = self._view('wakefield', tuned, uq=uq)._hom_bar_impl(
-            op_points_list, ncols=ncols, uq=uq, figsize=figsize, qois=qois)
+            op_points_list, ncols=ncols, uq=uq, figsize=figsize, qois=qois,
+            show_stats=show_stats)
         _maybe_show(show)
         return axd
 
     def plot_power_scatter(self, rf_config, op_points_list, ncols=3, uq=False,
-                           figsize=(12, 3), qois=None, show=True, tuned='auto'):
-        """Scatter each cavity's RF-power QOIs across operating points."""
+                           figsize=(12, 3), qois=None, show=True, tuned='auto',
+                           show_stats=True):
+        """Scatter each cavity's RF-power QOIs across operating points (with
+        ``uq=True``, each mean and standard deviation in the panel's bottom-right
+        corner unless ``show_stats=False``)."""
         axd = self._view('all', tuned, uq=uq)._power_scatter_impl(
-            rf_config, op_points_list, ncols=ncols, uq=uq, figsize=figsize, qois=qois)
+            rf_config, op_points_list, ncols=ncols, uq=uq, figsize=figsize, qois=qois,
+            show_stats=show_stats)
         _maybe_show(show)
         return axd
 
     def plot_compare(self, opt, kind='scatter', uq=False, ncols=3, figsize=(12, 3),
-                     qois=None, show=True, tuned='auto'):
+                     qois=None, show=True, tuned='auto', show_stats=True):
         """Dispatch to :meth:`plot_hom_scatter` (``kind='scatter'``) or
         :meth:`plot_hom_bar` (``kind='bar'``)."""
         r = self._view('wakefield', tuned, uq=uq)._wakefield_compare_impl(
-            opt, kind=kind, uq=uq, ncols=ncols, figsize=figsize, qois=qois)
+            opt, kind=kind, uq=uq, ncols=ncols, figsize=figsize, qois=qois,
+            show_stats=show_stats)
         _maybe_show(show)
         return r

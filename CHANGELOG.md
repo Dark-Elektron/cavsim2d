@@ -61,6 +61,13 @@ follow [Semantic Versioning](https://semver.org).
   `kurtosis` and, for a sampling method, the standard errors `se_mean` and
   `se_std`. `cav.wakefield.uq_df` and `study.wakefield.uq_df` hold a wakefield UQ
   run's. They read the saved results, so they work on a reopened project.
+- The UQ plots write each mean and standard deviation in the bottom-right corner of
+  every panel, one line per cavity in its colour, with the standard deviation to two
+  significant figures and the mean to the same decimal place:
+  `plot_fm_scatter(uq=True)`, `plot_fm_bar(uq=True)`, `plot_hom_scatter(uq=True)`,
+  `plot_hom_bar(uq=True)`, `plot_power_scatter(uq=True)`,
+  `plot_all_scatter(uq=True)` and `plot_uq_comparison()`. `show_stats=False` leaves
+  the numbers out.
 
 ### Changed
 - Comparisons across a study read tuned-first. `study.summary()`, `qois_fm()`,
@@ -226,6 +233,15 @@ follow [Semantic Versioning](https://semver.org).
   `None`, so the error surfaced later as an `AttributeError`. It raises a `KeyError`
   naming the study's cavities.
 - `Cavity.get_power()` read the deprecated `cav.R_Q` and so warned about itself.
+- A multicell `Pillbox` with no drift between its cells (`S=0`) killed the Python
+  process with an access violation inside OCC: the drift became a segment of zero
+  length. A profile now drops a segment that goes nowhere, so butted cells mesh as
+  the docstring always said, sharing an infinitely thin wall, and their passband is
+  the limit of a vanishing drift. The same fix makes `Ri=0` a closed pillbox, whose
+  TM010 frequency matches 2.405 c / (2 pi R).
+- The wakefield UQ how-to guides (`advanced/wakefield_uq`, `wakefield/multicell_uq`)
+  labelled the peak impedances in Ohm; ABCI gives them in kOhm (kOhm/m
+  transverse). They now read the statistics from `cav.wakefield.uq_df`.
 
 ### Deprecated
 - `study.qois_fm()`: use `study.summary()`, which holds every figure of merit.

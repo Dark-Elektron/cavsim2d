@@ -19,7 +19,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 from cavsim2d.constants import LABELS
-from cavsim2d.utils.style import house_style, WARM
+from cavsim2d.utils.style import annotate_mean_std, house_style, WARM
 
 __all__ = ['plot_uq_comparison', 'uq_comparison_table']
 
@@ -95,7 +95,8 @@ def uq_comparison_table(results, qois=None):
 
 
 def plot_uq_comparison(results, qois=None, nominal=None, ncols=4, relative=False,
-                       kind='mean', reference=None, figsize=None, capsize=4, show=True):
+                       kind='mean', reference=None, figsize=None, capsize=4, show=True,
+                       show_stats=True):
     """Scatter mean +/- 1 sigma for several labelled UQ result sets, one panel per QOI.
 
     Parameters
@@ -130,6 +131,10 @@ def plot_uq_comparison(results, qois=None, nominal=None, ncols=4, relative=False
         Error-bar cap width, in points.
     show : bool, default True
         Call ``plt.show()`` before returning.
+    show_stats : bool, default True
+        With ``kind='mean'``, write each result set's mean and standard deviation
+        (as plotted: in % of nominal with ``relative``) in the bottom-right corner
+        of each panel, in the set's colour.
 
     Returns
     -------
@@ -212,6 +217,9 @@ def plot_uq_comparison(results, qois=None, nominal=None, ncols=4, relative=False
                     ax.axhline(ref, color='0.35', ls='--', lw=1, zorder=0)
                 ax.set_ylabel(f'{LABELS.get(name, name)}  [% of nominal]' if relative
                               else LABELS.get(name, name))
+                if show_stats:
+                    annotate_mean_std(ax, [(mean[i], std[i], WARM[i % len(WARM)])
+                                           for i in range(len(labels))])
             ax.set_title(name, fontsize=10) if kind == 'sd' else None
             ax.set_xticks(x)
             ax.set_xticklabels(labels, rotation=20, ha='right')

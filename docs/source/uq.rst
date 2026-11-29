@@ -79,7 +79,11 @@ Reading the results
        until they are small enough.
 
 ``study.eigenmode.uq_df`` puts every cavity's table in one, indexed by cavity and
-objective, so ``study.eigenmode.uq_df.loc['tesla']`` is one cavity's. A wakefield
+objective, so ``study.eigenmode.uq_df.loc['tesla']`` is one cavity's.
+``study.eigenmode.plot_fm_scatter(uq=True)`` draws the same statistics: each mean
+with a bar of one standard deviation either side, and the two numbers written in the
+corner of each panel. ``show_stats=False`` leaves the numbers out; the wakefield
+plots (``plot_hom_scatter(uq=True)``) and ``plot_uq_comparison()`` take it too. A wakefield
 run's statistics are in ``cav.wakefield.uq_df`` and ``study.wakefield.uq_df``. Both
 read the saved results, so they also work on a project reopened with
 ``Study.load()``.

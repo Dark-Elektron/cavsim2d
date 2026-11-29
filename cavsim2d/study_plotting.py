@@ -24,7 +24,7 @@ import re
 from cavsim2d.solvers.solver_objects import _maybe_show
 from cavsim2d.solvers.objectives import select_objectives
 from cavsim2d.utils.qoi_names import QOIKeyError, find, resolve_many
-from cavsim2d.utils.style import house_style, WARM
+from cavsim2d.utils.style import annotate_mean_std, house_style, WARM
 
 # The fundamental-mode comparison plots' default panels: the WEPB015 Fig. 5 set.
 FM_PLOT_QOIS = ('freq [MHz]', 'Epk/Eacc []', 'Bpk/Eacc [mT/MV/m]', 'R/Q [Ohm]', 'G [Ohm]',
@@ -428,7 +428,8 @@ class StudyPlotting:
 
         return qois
 
-    def _power_scatter_impl(self, rf_config, op_points_list, ncols=3, uq=False, figsize=(12, 3), qois=None):
+    def _power_scatter_impl(self, rf_config, op_points_list, ncols=3, uq=False, figsize=(12, 3), qois=None,
+                            show_stats=True):
         """
         Plots bar chart of power quantities of interest
 
@@ -535,6 +536,7 @@ class StudyPlotting:
             opt_format = ['o', '^', 's', 'D', 'P', 'v']
             # Step 3: Plot each metric on a separate subplot
             for metric, ax in axd.items():
+                stats = []
                 for i, label in enumerate(labels):
                     for ii, (opt, df, df_nominal) in enumerate(zip(op_points_list, df_list, df_nominal_list)):
                         sub_df = df[(df['metric'] == metric) & (df['cavity'] == label)]
@@ -545,6 +547,10 @@ class StudyPlotting:
                         ax.errorbar(sub_df['cavity'], sub_df['mean'], yerr=sub_df['std'], fmt=opt_format[ii],
                                     capsize=10, lw=2, mfc='none',
                                     color=scatter_points.get_edgecolor()[0])
+                        if not sub_df.empty:
+                            stats.append((sub_df['mean'].iloc[0], sub_df['std'].iloc[0],
+                                          colors[i], LABELS.get(opt, opt)
+                                          if len(op_points_list) > 1 else None))
 
                         # plot nominal
                         ax.scatter(df_nominal.index, df_nominal[metric], facecolor='none', ec='k',
@@ -555,6 +561,8 @@ class StudyPlotting:
                 ax.set_xticks([])
                 ax.margins(0.3)
                 ax.set_ylabel(LABELS[metric])
+                if show_stats:
+                    annotate_mean_std(ax, stats)
 
             # Step 4: Set legend
             h, l = ax.get_legend_handles_labels()
@@ -570,26 +578,31 @@ class StudyPlotting:
 
         self.save_all_plots(f"{fname}_power_scatter_{op_points_list}.png")
 
-    def _eigenmode_compare_impl(self, kind='scatter', uq=False, ncols=3, qois=None):
+    def _eigenmode_compare_impl(self, kind='scatter', uq=False, ncols=3, qois=None,
+                                show_stats=True):
         if kind == 'scatter' or kind == 's':
-            self._fm_scatter_impl(uq=uq, ncols=ncols, qois=qois)
+            self._fm_scatter_impl(uq=uq, ncols=ncols, qois=qois, show_stats=show_stats)
         if kind == 'bar' or kind == 'b':
-            self._fm_bar_impl(uq=uq, ncols=ncols, qois=qois)
+            self._fm_bar_impl(uq=uq, ncols=ncols, qois=qois, show_stats=show_stats)
 
-    def _wakefield_compare_impl(self, opt, kind='scatter', uq=False, ncols=3, figsize=(12, 3), qois=None):
+    def _wakefield_compare_impl(self, opt, kind='scatter', uq=False, ncols=3, figsize=(12, 3), qois=None,
+                                show_stats=True):
         if kind == 'scatter' or kind == 's':
-            self._hom_scatter_impl(opt, uq=uq, ncols=ncols, figsize=figsize, qois=qois)
+            self._hom_scatter_impl(opt, uq=uq, ncols=ncols, figsize=figsize, qois=qois,
+                                   show_stats=show_stats)
         if kind == 'bar' or kind == 'b':
-            self._hom_bar_impl(opt, uq=uq, ncols=ncols, qois=qois)
+            self._hom_bar_impl(opt, uq=uq, ncols=ncols, qois=qois, show_stats=show_stats)
 
     def _hom_window_uq_impl(self, kind='scatter', ncols=3, figsize=(12, 3),
-                            qois=None):
+                            qois=None, show_stats=True):
         """Mean and standard deviation of each impedance-window UQ objective.
 
         The companion to :meth:`_hom_scatter_impl` for a wakefield UQ run whose
         objectives are ``ZL``/``ZT`` peaks over frequency windows rather than
         operating-point quantities. One panel per window, every cavity in the
-        study on it, each drawn as its mean with a +/-1 sigma error bar.
+        study on it, each drawn as its mean with a +/-1 sigma error bar, and with
+        *show_stats* its mean and standard deviation written in the panel's
+        bottom-right corner.
         """
         rows = []
         for cavity, metrics in self.uq_hom_results.items():
@@ -623,6 +636,7 @@ class StudyPlotting:
                                           figsize=(3 * len(metrics), figsize[1]))
             for metric, ax in axd.items():
                 sub = df[df['metric'] == metric]
+                stats = []
                 for i, label in enumerate(labels):
                     r = sub[sub['cavity'] == label]
                     if r.empty:
@@ -635,12 +649,15 @@ class StudyPlotting:
                         ax.errorbar(i, r['mean'].iloc[0], yerr=r['std'].iloc[0],
                                     fmt='o', ms=8, capsize=6, lw=1.6, mfc='none',
                                     mew=2, color=colour, label=label)
+                    stats.append((r['mean'].iloc[0], r['std'].iloc[0], colour))
                 ax.set_xticks([])
                 ax.set_xlim(-0.6, len(labels) - 0.4)
                 ax.margins(y=0.25)
                 # LABELS has no entry for an expanded window name, and indexing it
                 # used to raise; fall back to the objective's own name.
                 ax.set_ylabel(LABELS.get(metric, metric))
+                if show_stats:
+                    annotate_mean_std(ax, stats)
             h, l = axd[metrics[0]].get_legend_handles_labels()
             if not ncols:
                 ncols = min(4, len(labels))
@@ -651,7 +668,8 @@ class StudyPlotting:
         self.save_all_plots(f"{fname}_hom_window_uq_{kind}.png")
         return axd
 
-    def _hom_bar_impl(self, op_points_list=None, ncols=3, uq=False, figsize=(12, 3), qois=None):
+    def _hom_bar_impl(self, op_points_list=None, ncols=3, uq=False, figsize=(12, 3), qois=None,
+                      show_stats=True):
         """
         Plot scatter chart of fundamental mode quantities of interest.
 
@@ -679,7 +697,8 @@ class StudyPlotting:
         # run over ZL/ZT windows produces, so it gets its own renderer.
         if uq and not op_points_list:
             return self._hom_window_uq_impl(kind='bar', ncols=ncols,
-                                            figsize=figsize, qois=qois)
+                                            figsize=figsize, qois=qois,
+                                            show_stats=show_stats)
 
         if qois is None:
             qois = ['k_loss', 'k_kick', 'p_hom']
@@ -758,6 +777,7 @@ class StudyPlotting:
             opt_format = ['o', '^', 's', 'D', 'P', 'v']
             # Step 3: Plot each metric on a separate subplot
             for metric, ax in axd.items():
+                stats = []
                 for i, label in enumerate(labels):
                     for ii, (opt, df, df_nominal) in enumerate(zip(op_points_list, df_list, df_nominal_list)):
                         sub_df = df[(df['metric'] == metric) & (df['cavity'] == label)]
@@ -767,6 +787,10 @@ class StudyPlotting:
                         ax.errorbar(sub_df['cavity'], sub_df['mean'], yerr=sub_df['std'], fmt=opt_format[ii],
                                     capsize=10, lw=2, mfc='none',
                                     color=bar.get_edgecolor()[0])
+                        if not sub_df.empty:
+                            stats.append((sub_df['mean'].iloc[0], sub_df['std'].iloc[0],
+                                          colors[i], LABELS.get(opt, opt)
+                                          if len(op_points_list) > 1 else None))
 
                         # plot nominal
                         ax.scatter(df_nominal.index, df_nominal[metric], facecolor='none', ec='k',
@@ -777,6 +801,8 @@ class StudyPlotting:
                 ax.set_xticks([])
                 ax.margins(0.3)
                 ax.set_ylabel(LABELS[metric])
+                if show_stats:
+                    annotate_mean_std(ax, stats)
 
             # Step 4: Set legend
             h, l = ax.get_legend_handles_labels()
@@ -794,7 +820,8 @@ class StudyPlotting:
 
         return axd
 
-    def _hom_scatter_impl(self, op_points_list=None, ncols=3, uq=False, figsize=(12, 3), qois=None):
+    def _hom_scatter_impl(self, op_points_list=None, ncols=3, uq=False, figsize=(12, 3), qois=None,
+                          show_stats=True):
         """
         Plot scatter chart of fundamental mode quantities of interest.
 
@@ -822,7 +849,8 @@ class StudyPlotting:
         # run over ZL/ZT windows produces, so it gets its own renderer.
         if uq and not op_points_list:
             return self._hom_window_uq_impl(kind='scatter', ncols=ncols,
-                                            figsize=figsize, qois=qois)
+                                            figsize=figsize, qois=qois,
+                                            show_stats=show_stats)
 
         if qois is None:
             qois = ['k_loss', 'k_kick', 'p_hom']
@@ -901,6 +929,7 @@ class StudyPlotting:
             opt_format = ['o', '^', 's', 'D', 'P', 'v']
             # Step 3: Plot each metric on a separate subplot
             for metric, ax in axd.items():
+                stats = []
                 for i, label in enumerate(labels):
                     for ii, (opt, df, df_nominal) in enumerate(zip(op_points_list, df_list, df_nominal_list)):
                         sub_df = df[(df['metric'] == metric) & (df['cavity'] == label)]
@@ -911,6 +940,10 @@ class StudyPlotting:
                         ax.errorbar(sub_df['cavity'], sub_df['mean'], yerr=sub_df['std'], fmt=opt_format[ii],
                                     capsize=10, lw=2, mfc='none',
                                     color=scatter_points.get_edgecolor()[0])
+                        if not sub_df.empty:
+                            stats.append((sub_df['mean'].iloc[0], sub_df['std'].iloc[0],
+                                          colors[i], LABELS.get(opt, opt)
+                                          if len(op_points_list) > 1 else None))
 
                         # plot nominal
                         ax.scatter(df_nominal.index, df_nominal[metric], facecolor='none', ec='k',
@@ -921,6 +954,8 @@ class StudyPlotting:
                 ax.set_xticks([])
                 ax.margins(0.3)
                 ax.set_ylabel(LABELS[metric])
+                if show_stats:
+                    annotate_mean_std(ax, stats)
 
             # Step 4: Set legend
             h, l = ax.get_legend_handles_labels()
@@ -938,9 +973,11 @@ class StudyPlotting:
 
         return axd
 
-    def _fm_bar_impl(self, ncols=3, uq=False, qois=None):
+    def _fm_bar_impl(self, ncols=3, uq=False, qois=None, show_stats=True):
         """
-        Plot bar chart of fundamental mode quantities of interest
+        Plot bar chart of fundamental mode quantities of interest. With *uq* and
+        *show_stats*, each panel states each cavity's mean and standard deviation in
+        its bottom-right corner.
 
         Returns
         -------
@@ -1004,15 +1041,19 @@ class StudyPlotting:
             layout = [list(metrics)]
             fig, axd = plt.subplot_mosaic(layout, layout='constrained', figsize=(3 * len(metrics), 4))
 
+            set2 = matplotlib.colormaps['Set2'].colors
             for metric, ax in axd.items():
                 sub_df = df[df['metric'] == metric]
                 ax.bar(sub_df['cavity'], sub_df['mean'], yerr=sub_df['std'], label=labels, capsize=5,
-                       color=matplotlib.colormaps['Set2'].colors[:len(df)], edgecolor='k',
+                       color=set2[:len(df)], edgecolor='k',
                        width=1)
 
                 ax.set_xticklabels([])
                 ax.set_xticks([])
                 ax.set_ylabel(LABELS.get(_bare(metric), metric))
+                if show_stats:
+                    annotate_mean_std(ax, [(m, s, set2[j % len(set2)]) for j, (m, s)
+                                           in enumerate(zip(sub_df['mean'], sub_df['std']))])
                 h, l = ax.get_legend_handles_labels()
 
         # fig.set_tight_layout(True)
@@ -1060,7 +1101,7 @@ class StudyPlotting:
             out.append(c if c and c not in ('k', 'black', '#000000') else WARM[i % len(WARM)])
         return out
 
-    def _fm_scatter_impl(self, ncols=3, uq=False, qois=None):
+    def _fm_scatter_impl(self, ncols=3, uq=False, qois=None, show_stats=True):
         """
         Plot scatter chart of fundamental mode quantities of interest.
 
@@ -1074,6 +1115,9 @@ class StudyPlotting:
             The quantities to plot, by full or short name (``'R/Q'``, ``'ff'``).
             Default: the WEPB015 Fig. 5 set that the results hold
             (:data:`FM_PLOT_QOIS`).
+        show_stats : bool, optional
+            With *uq*, write each cavity's mean and standard deviation in the
+            bottom-right corner of each panel. The default is True.
 
         Returns
         -------
@@ -1145,12 +1189,15 @@ class StudyPlotting:
 
             # Plot each metric on a separate subplot
             for metric, ax in axd.items():
+                stats = []
                 for i, label in enumerate(labels):
                     sub_df = df[(df['metric'] == metric) & (df['cavity'] == label)]
                     scatter_points = ax.scatter(sub_df['cavity'], sub_df['mean'], color=colors[i], s=150,
                                                 fc='none', ec=colors[i], label='Mean', lw=3, zorder=100)
                     ax.errorbar(sub_df['cavity'], sub_df['mean'], yerr=sub_df['std'], capsize=10, lw=3,
                                 color=scatter_points.get_edgecolor()[0])
+                    if not sub_df.empty:
+                        stats.append((sub_df['mean'].iloc[0], sub_df['std'].iloc[0], colors[i]))
 
                     # Overlay the nominal design point when it is available. A cavity
                     # reconstructed from a workspace has no `eigenmode_qois` until its
@@ -1166,6 +1213,8 @@ class StudyPlotting:
                 ax.set_xticks([])
                 ax.margins(0.3)
                 ax.set_xlabel(LABELS.get(_bare(metric), _bare(metric)))
+                if show_stats:
+                    annotate_mean_std(ax, stats)
 
             h, l = ax.get_legend_handles_labels()
 
@@ -1182,7 +1231,7 @@ class StudyPlotting:
 
         return axd
 
-    def _all_scatter_impl(self, opt, ncols=3, uq=False):
+    def _all_scatter_impl(self, opt, ncols=3, uq=False, show_stats=True):
         """
         Plot scatter chart of fundamental mode quantities of interest.
 
@@ -1192,6 +1241,9 @@ class StudyPlotting:
             Number of columns for the legend. The default is 3.
         uq : bool, optional
             If True, plots with uncertainty quantification. The default is False.
+        show_stats : bool, optional
+            With *uq*, write each cavity's mean and standard deviation in the
+            bottom-right corner of each panel. The default is True.
 
         Returns
         -------
@@ -1266,12 +1318,15 @@ class StudyPlotting:
 
             # Step 3: Plot each metric on a separate subplot
             for metric, ax in axd.items():
+                stats = []
                 for i, label in enumerate(labels):
                     sub_df = df[(df['metric'] == metric) & (df['cavity'] == label)]
                     scatter_points = ax.scatter(sub_df['cavity'], sub_df['mean'], color=colors[i], s=150,
                                                 ec='k', zorder=100, label=label)
                     ax.errorbar(sub_df['cavity'], sub_df['mean'], yerr=sub_df['std'], fmt='o', capsize=10,
                                 color=scatter_points.get_facecolor()[0])
+                    if not sub_df.empty:
+                        stats.append((sub_df['mean'].iloc[0], sub_df['std'].iloc[0], colors[i]))
 
                     # plot nominal
                     ax.scatter(df_nominal.index, df_nominal[metric], facecolor='none',
@@ -1282,6 +1337,8 @@ class StudyPlotting:
                 ax.set_xticks([])
                 ax.margins(0.3)
                 ax.set_ylabel(LABELS[metric])
+                if show_stats:
+                    annotate_mean_std(ax, stats)
 
             # Step 4: Set legend
             h, l = ax.get_legend_handles_labels()
@@ -1508,13 +1565,15 @@ class StudyPlotting:
     # HOM/power QOIs, so they live at the Study level rather than under a single
     # result namespace. Per-domain comparisons live under study.eigenmode.* /
     # study.wakefield.*.
-    def plot_all_scatter(self, opt, ncols=3, uq=False, show=True, tuned='auto'):
+    def plot_all_scatter(self, opt, ncols=3, uq=False, show=True, tuned='auto',
+                         show_stats=True):
         """Scatter of fundamental-mode + HOM/power QOIs across every cavity
-        (``uq=True``: UQ mean with a +/-1 sigma error bar). A cavity's current
-        tuned version stands in for it when it has the results; ``tuned=False``
-        compares every cavity untuned."""
+        (``uq=True``: UQ mean with a +/-1 sigma error bar, and with
+        ``show_stats`` each mean and standard deviation written in the panel's
+        bottom-right corner). A cavity's current tuned version stands in for it
+        when it has the results; ``tuned=False`` compares every cavity untuned."""
         view = self._comparison_view('all', tuned, uq=uq)
-        r = view._all_scatter_impl(opt, ncols=ncols, uq=uq)
+        r = view._all_scatter_impl(opt, ncols=ncols, uq=uq, show_stats=show_stats)
         _maybe_show(show)
         return r
 

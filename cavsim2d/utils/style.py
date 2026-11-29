@@ -14,12 +14,16 @@ what you need:
 - ``cmap(name)``       a warm continuous colormap for field / density plots.
 - ``apply_style()`` and the ``house_style()`` context manager set matplotlib
   rcParams (fonts, colour cycle, subtle grid) without a LaTeX installation.
+- ``annotate_mean_std(ax, entries)`` writes means and standard deviations in the
+  bottom-right corner of a panel, as the UQ plots do (``mean_std_text`` formats
+  one).
 
 The palette stays legible in greyscale because the hues also differ in lightness.
 """
 import matplotlib as mpl
 import matplotlib.colors as mcolors
 import numpy as np
+from matplotlib.font_manager import FontProperties
 
 from cavsim2d.solvers.eigenmode_result import pol_number
 
@@ -78,6 +82,51 @@ def shades(color, n):
 def cmap(_name='warm'):
     """The house continuous colormap."""
     return WARM_CMAP
+
+
+def mean_std_text(mean, std, digits=2):
+    r"""``'$\mu$ = 3.0823, $\sigma$ = 0.0038'``: the standard deviation to *digits*
+    significant figures, and the mean to the same decimal place."""
+    mean, std = float(mean), float(std)
+    if not (np.isfinite(mean) and np.isfinite(std)) or std <= 0:
+        return rf'$\mu$ = {mean:.4g}, $\sigma$ = {std:.{digits}g}'
+    decimals = digits - 1 - int(np.floor(np.log10(std)))
+    if decimals > 6 or abs(mean) >= 1e6:
+        return rf'$\mu$ = {mean:.4g}, $\sigma$ = {std:.{digits}g}'
+    decimals = max(decimals, 0)
+    return rf'$\mu$ = {mean:.{decimals}f}, $\sigma$ = {std:.{decimals}f}'
+
+
+def annotate_mean_std(ax, entries, fontsize='small'):
+    """Write means and standard deviations in the bottom-right corner of *ax*.
+
+    One line per entry of *entries*, each ``(mean, std, color)`` or
+    ``(mean, std, color, label)``, in its colour; a label starts its line. An
+    entry whose mean is not a number is left out. The bottom of the axes is lowered
+    so the lines sit clear of the data, so call this after everything is drawn.
+    """
+    rows = []
+    for entry in entries:
+        mean, std, color = float(entry[0]), float(entry[1]), entry[2]
+        if not np.isfinite(mean):
+            continue
+        text = mean_std_text(mean, std)
+        label = entry[3] if len(entry) > 3 else None
+        rows.append((f'{label}: {text}' if label else text, color))
+    if not rows:
+        return
+    pitch = 1.3 * FontProperties(size=fontsize).get_size_in_points()
+    pad = 4.0                                                     # points
+    height = ax.get_position().height * ax.figure.get_figheight() * 72
+    need = (2 * pad + pitch * len(rows)) / max(height, 1.0)      # fraction of the axes
+    if need < 0.6:
+        lo, hi = ax.get_ylim()
+        ax.set_ylim((lo - need * hi) / (1 - need), hi)
+    for k, (text, color) in enumerate(rows):
+        ax.annotate(text, xy=(1, 0), xycoords='axes fraction',
+                    xytext=(-pad, pad + pitch * (len(rows) - 1 - k)),
+                    textcoords='offset points', ha='right', va='bottom',
+                    fontsize=fontsize, color=color)
 
 
 # House font. STIX is the font family the APS / AIP physics journals use

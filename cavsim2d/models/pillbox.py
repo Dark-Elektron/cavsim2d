@@ -22,7 +22,10 @@ class Pillbox(Cavity):
             - ``Ri``   : iris/aperture radius, i.e. the beam-pipe radius.
             - ``S``    : inter-cell drift length — the straight gap between
               adjacent cells at radius ``Ri`` (0 for a single cell, or to butt
-              cells directly together).
+              cells directly together). Butted cells share an infinitely thin
+              wall, whose edge at the iris is a knife edge where the field is
+              singular: the passband then converges more slowly with the mesh,
+              so use a finer ``h`` or ``mesh_config={'adaptive': True}``.
             - ``L_bp`` : beam-pipe length added at each end selected by
               ``beampipe``.
         beampipe : {'none', 'left', 'right', 'both'}

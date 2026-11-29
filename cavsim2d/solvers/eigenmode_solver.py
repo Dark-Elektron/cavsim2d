@@ -1789,13 +1789,17 @@ class EigenmodeSolver(_ConfigSampleMixin):
 
     # tuned=False below: a cavity's own plot reads that cavity. Study comparisons
     # put a tuned version in its place; a single cavity's results never do.
-    def plot_fm_scatter(self, ncols=3, uq=False, qois=None, show=True):
+    def plot_fm_scatter(self, ncols=3, uq=False, qois=None, show=True, show_stats=True):
         """Scatter this cavity's fundamental-mode QOIs. With ``uq=True`` each QOI
-        is a mean with a ±1σ error bar and the nominal design point overlaid."""
+        is a mean with a ±1σ error bar and the nominal design point overlaid, and
+        the mean and standard deviation are written in the panel's bottom-right
+        corner (``show_stats=False`` leaves them out)."""
         return self._single_study(uq=uq).eigenmode.plot_fm_scatter(
-            ncols=ncols, uq=uq, qois=qois, show=show, tuned=False)
+            ncols=ncols, uq=uq, qois=qois, show=show, tuned=False, show_stats=show_stats)
 
-    def plot_fm_bar(self, ncols=3, uq=False, qois=None, show=True):
-        """Bar chart of this cavity's fundamental-mode QOIs (optionally UQ)."""
+    def plot_fm_bar(self, ncols=3, uq=False, qois=None, show=True, show_stats=True):
+        """Bar chart of this cavity's fundamental-mode QOIs (optionally UQ, with the
+        mean and standard deviation in the panel's bottom-right corner unless
+        ``show_stats=False``)."""
         return self._single_study(uq=uq).eigenmode.plot_fm_bar(
-            ncols=ncols, uq=uq, qois=qois, show=show, tuned=False)
+            ncols=ncols, uq=uq, qois=qois, show=show, tuned=False, show_stats=show_stats)
