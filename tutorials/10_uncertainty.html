@@ -21,7 +21,7 @@
     
     
       
-        <title>10. Uncertainty quantification - cavsim2d 0.1.1 documentation</title>
+        <title>10. Uncertainty quantification - cavsim2d 0.2.0 documentation</title>
       
     
     
@@ -89,7 +89,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../index.html" title="cavsim2d 0.1.1 documentation" class="md-header__button md-logo" aria-label="cavsim2d 0.1.1 documentation" data-md-component="logo">
+    <a href="../index.html" title="cavsim2d 0.2.0 documentation" class="md-header__button md-logo" aria-label="cavsim2d 0.2.0 documentation" data-md-component="logo">
       <img src="../_static/cavsim2d_logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -100,7 +100,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            cavsim2d 0.1.1 documentation
+            cavsim2d 0.2.0 documentation
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -226,10 +226,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../index.html" title="cavsim2d 0.1.1 documentation" class="md-nav__button md-logo" aria-label="cavsim2d 0.1.1 documentation" data-md-component="logo">
+    <a href="../index.html" title="cavsim2d 0.2.0 documentation" class="md-nav__button md-logo" aria-label="cavsim2d 0.2.0 documentation" data-md-component="logo">
       <img src="../_static/cavsim2d_logo.svg" alt="logo">
     </a>
-    cavsim2d 0.1.1 documentation
+    cavsim2d 0.2.0 documentation
   </label>
   
     <div class="md-nav__source">
@@ -3578,7 +3578,9 @@ standard deviation, around a mean of 1300.20 MHz. R/Q spreads by 0.06 Ohm,
 standard deviation of the nominal value.</p>
 <h2 id="plot-it">4. Plot it<a class="headerlink" href="#plot-it" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">plot_fm_scatter(uq=True)</span></code> draws each figure of merit’s mean with a bar of one
-standard deviation either side, beside the nominal design.</p>
+standard deviation either side, beside the nominal design, and writes the mean and
+the standard deviation in the corner of each panel. <code class="docutils literal notranslate"><span class="pre">show_stats=False</span></code> leaves the
+numbers out.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">study</span><span class="o">.</span><span class="n">eigenmode</span><span class="o">.</span><span class="n">plot_fm_scatter</span><span class="p">(</span><span class="n">uq</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">qois</span><span class="o">=</span><span class="p">[</span><span class="s1">'freq'</span><span class="p">,</span> <span class="s1">'R/Q'</span><span class="p">,</span> <span class="s1">'Epk/Eacc'</span><span class="p">,</span> <span class="s1">'Bpk/Eacc'</span><span class="p">]);</span>
@@ -3586,11 +3588,12 @@ standard deviation either side, beside the nominal design.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../_images/4cd30ed9508fe5e221e1154ac57f76babba2265e7d5cf5029eb36cbe656780ce.png" src="../_images/4cd30ed9508fe5e221e1154ac57f76babba2265e7d5cf5029eb36cbe656780ce.png" />
+<img alt="../_images/b74eeead81db01a144cbedd401b797e4d91295d99af1b8569436e2a1f3133de7.png" src="../_images/b74eeead81db01a144cbedd401b797e4d91295d99af1b8569436e2a1f3133de7.png" />
 </div>
 </div>
 <p>Each bar is the spread of the perturbed shapes, one standard deviation either side
-of the mean. The nominal design sits inside every bar.</p>
+of the mean, and the numbers in the corners are those of the table above. The
+nominal design sits inside every bar.</p>
 <h2 id="what-you-learned">What you learned<a class="headerlink" href="#what-you-learned" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p>A <code class="docutils literal notranslate"><span class="pre">uq_config</span></code> added to a run turns each figure of merit into a mean and a standard deviation.</p></li>

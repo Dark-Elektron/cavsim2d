@@ -21,7 +21,7 @@
     
     
       
-        <title>Wakefield under uncertainty - cavsim2d 0.1.1 documentation</title>
+        <title>Wakefield under uncertainty - cavsim2d 0.2.0 documentation</title>
       
     
     
@@ -89,7 +89,7 @@
 
 <header class="md-header md-header--shadow" data-md-component="header">
   <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../index.html" title="cavsim2d 0.1.1 documentation" class="md-header__button md-logo" aria-label="cavsim2d 0.1.1 documentation" data-md-component="logo">
+    <a href="../../index.html" title="cavsim2d 0.2.0 documentation" class="md-header__button md-logo" aria-label="cavsim2d 0.2.0 documentation" data-md-component="logo">
       <img src="../../_static/cavsim2d_logo.svg" alt="logo">
     </a>
     <label class="md-header__button md-icon" for="__drawer">
@@ -100,7 +100,7 @@
       <div class="md-header__ellipsis">
         <div class="md-header__topic">
           <span class="md-ellipsis">
-            cavsim2d 0.1.1 documentation
+            cavsim2d 0.2.0 documentation
           </span>
         </div>
         <div class="md-header__topic" data-md-component="header-topic">
@@ -226,10 +226,10 @@
 
 <nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
   <label class="md-nav__title" for="__drawer">
-    <a href="../../index.html" title="cavsim2d 0.1.1 documentation" class="md-nav__button md-logo" aria-label="cavsim2d 0.1.1 documentation" data-md-component="logo">
+    <a href="../../index.html" title="cavsim2d 0.2.0 documentation" class="md-nav__button md-logo" aria-label="cavsim2d 0.2.0 documentation" data-md-component="logo">
       <img src="../../_static/cavsim2d_logo.svg" alt="logo">
     </a>
-    cavsim2d 0.1.1 documentation
+    cavsim2d 0.2.0 documentation
   </label>
   
     <div class="md-nav__source">
@@ -3426,8 +3426,6 @@ Windows or with <code class="docutils literal notranslate"><span class="pre">win
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">tempfile</span>
 
-<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-
 <span class="kn">from</span><span class="w"> </span><span class="nn">cavsim2d</span><span class="w"> </span><span class="kn">import</span> <span class="n">Study</span><span class="p">,</span> <span class="n">EllipticalCavity</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">cavsim2d.utils.style</span><span class="w"> </span><span class="kn">import</span> <span class="n">apply_style</span>
 
@@ -3463,27 +3461,16 @@ two windows: 0.2 to 2.0 GHz and 2.0 to 5.0 GHz.</p>
 <p>Every quadrature node is a full ABCI wakefield solve, so this is the slowest of the UQ examples — a handful of perturbed geometries, each a complete time-domain run.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">cavs</span><span class="o">.</span><span class="n">run_wakefield</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
-<span class="n">uq</span> <span class="o">=</span> <span class="n">cavs</span><span class="o">.</span><span class="n">uq_hom_results</span><span class="p">[</span><span class="s1">'W'</span><span class="p">]</span>
-<span class="nb">print</span><span class="p">(</span><span class="s1">'windows:'</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">uq</span><span class="p">))</span>
-</code></pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span><code>windows: ['ZL [max(0.2&lt;f&lt;2.0)]', 'ZL [max(2.0&lt;f&lt;5.0)]']
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">cavs</span><span class="o">.</span><span class="n">run_wakefield</span><span class="p">(</span><span class="n">config</span><span class="p">);</span>
 </code></pre></div>
 </div>
 </div>
 </div>
 <h2 id="the-impedance-spread">3. The impedance spread<a class="headerlink" href="#the-impedance-spread" title="Link to this heading">¶</a></h2>
-<p>For each frequency window the result carries the mean <code class="docutils literal notranslate"><span class="pre">expe</span></code> and standard deviation <code class="docutils literal notranslate"><span class="pre">stdDev</span></code> of the peak <span class="math notranslate nohighlight">\(|Z_\parallel|\)</span> across the perturbed geometries — the spread the tolerance band induces on the HOM impedance.</p>
+<p><code class="docutils literal notranslate"><span class="pre">cav.wakefield.uq_df</span></code> is a table of the run’s statistics, one row per frequency window: the mean of the peak <span class="math notranslate nohighlight">\(|Z_\parallel|\)</span> over the perturbed geometries, and its standard deviation <code class="docutils literal notranslate"><span class="pre">std</span></code>, the spread the tolerance band induces on the HOM impedance. The values are in kΩ, the unit ABCI gives impedances in.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-    <span class="n">window</span><span class="p">:</span> <span class="p">{</span><span class="s1">'E[ZL] [Ohm]'</span><span class="p">:</span> <span class="n">v</span><span class="p">[</span><span class="s1">'expe'</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="s1">'std[ZL] [Ohm]'</span><span class="p">:</span> <span class="n">v</span><span class="p">[</span><span class="s1">'stdDev'</span><span class="p">][</span><span class="mi">0</span><span class="p">]}</span>
-    <span class="k">for</span> <span class="n">window</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">uq</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-<span class="p">})</span><span class="o">.</span><span class="n">T</span>
-<span class="n">df</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><code><span class="n">cavs</span><span class="p">[</span><span class="s1">'W'</span><span class="p">]</span><span class="o">.</span><span class="n">wakefield</span><span class="o">.</span><span class="n">uq_df</span><span class="p">[[</span><span class="s1">'mean'</span><span class="p">,</span> <span class="s1">'std'</span><span class="p">]]</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
 </code></pre></div>
 </div>
 </div>
@@ -3506,8 +3493,13 @@ two windows: 0.2 to 2.0 GHz and 2.0 to 5.0 GHz.</p>
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>E[ZL] [Ohm]</th>
-      <th>std[ZL] [Ohm]</th>
+      <th>mean</th>
+      <th>std</th>
+    </tr>
+    <tr>
+      <th>objective</th>
+      <th></th>
+      <th></th>
     </tr>
   </thead>
   <tbody>
@@ -3527,7 +3519,8 @@ two windows: 0.2 to 2.0 GHz and 2.0 to 5.0 GHz.</p>
 </div>
 <h2 id="plot-the-mean-with-its-uncertainty-band">4. Plot the mean with its uncertainty band<a class="headerlink" href="#plot-the-mean-with-its-uncertainty-band" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">plot_hom_scatter(uq=True)</span></code> draws the UQ result directly: one panel per frequency window,
-each cavity’s mean peak impedance as a point with its tolerance-induced ±1σ error bar. The
+each cavity’s mean peak impedance as a point with its tolerance-induced ±1σ error bar,
+and the mean and standard deviation written in the panel’s bottom-right corner. The
 operating-point argument is omitted because these objectives are impedance windows rather
 than per-operating-point quantities.</p>
 <div class="cell docutils container">
@@ -3537,7 +3530,7 @@ than per-operating-point quantities.</p>
 </div>
 </div>
 <div class="cell_output docutils container">
-<img alt="../../_images/9f85df88c1fad70a9ccb2032c4127d97387b7c05b9c16d76ad730294ddc7bf47.png" src="../../_images/9f85df88c1fad70a9ccb2032c4127d97387b7c05b9c16d76ad730294ddc7bf47.png" />
+<img alt="../../_images/3470368b976988f8cd730df82f5b62b3e7afc384ef3745dd19eb6f66dd9ae984.png" src="../../_images/3470368b976988f8cd730df82f5b62b3e7afc384ef3745dd19eb6f66dd9ae984.png" />
 </div>
 </div>
 <p>See also: <a class="reference internal" href="../wakefield/multicell_uq.html"><span class="std std-doc">multicell wakefield under uncertainty</span></a>, and
