@@ -5,6 +5,8 @@ follow [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-29
+
 ### Added
 - `eigenmode_config['beta']`, the particle velocity v/c in the voltage integral
   `V = |∫ E_z exp(i w z / (beta c)) dz|`. It sets the accelerating voltage, R/Q,

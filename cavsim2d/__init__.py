@@ -21,7 +21,7 @@ Solver objects (attached as lazy properties on Cavity/Study):
     cav.fds            - FrequencyDomainSolver
     cavs.optimisation  - OptimisationSolver
 """
-__version__ = '0.1.1'
+__version__ = '0.2.0'
 
 from cavsim2d.models import (
     Cavity,
